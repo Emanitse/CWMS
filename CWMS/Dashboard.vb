@@ -118,9 +118,9 @@ Public Class Dashboard
 
     'Generate Employee Report Button
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
-        With GenEmReport
+        With ServiceManagement
             .TopLevel = False
-            Panel1.Controls.Add(GenEmReport)
+            Panel1.Controls.Add(ServiceManagement)
             Payment.Close()
             GenTransaction.Close()
             Start.Close()

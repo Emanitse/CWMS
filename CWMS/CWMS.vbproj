@@ -99,6 +99,12 @@
     <Import Include="System.Threading.Tasks" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Categorymanager.Designer.vb">
+      <DependentUpon>Categorymanager.vb</DependentUpon>
+    </Compile>
+    <Compile Include="Categorymanager.vb">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Customer_add.Designer.vb">
       <DependentUpon>Customer_add.vb</DependentUpon>
     </Compile>
@@ -132,6 +138,12 @@
       <DependentUpon>GenerateQR.vb</DependentUpon>
     </Compile>
     <Compile Include="GenerateQR.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Packages_Add.Designer.vb">
+      <DependentUpon>Packages_Add.vb</DependentUpon>
+    </Compile>
+    <Compile Include="Packages_Add.vb">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Payment.Designer.vb">
@@ -199,6 +211,18 @@
     <Compile Include="ScanFingerPrint.vb">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="ServiceManagement.Designer.vb">
+      <DependentUpon>ServiceManagement.vb</DependentUpon>
+    </Compile>
+    <Compile Include="ServiceManagement.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Service_Add.Designer.vb">
+      <DependentUpon>Service_Add.vb</DependentUpon>
+    </Compile>
+    <Compile Include="Service_Add.vb">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Staff_add.Designer.vb">
       <DependentUpon>Staff_add.vb</DependentUpon>
     </Compile>
@@ -225,6 +249,9 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Categorymanager.resx">
+      <DependentUpon>Categorymanager.vb</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="Customer_add.resx">
       <DependentUpon>Customer_add.vb</DependentUpon>
     </EmbeddedResource>
@@ -241,6 +268,9 @@
       <DependentUpon>GenerateQR.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="IDprint.rdlc" />
+    <EmbeddedResource Include="Packages_Add.resx">
+      <DependentUpon>Packages_Add.vb</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="Payment.resx">
       <DependentUpon>Payment.vb</DependentUpon>
     </EmbeddedResource>
@@ -270,6 +300,12 @@
     </EmbeddedResource>
     <EmbeddedResource Include="ScanFingerPrint.resx">
       <DependentUpon>ScanFingerPrint.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="ServiceManagement.resx">
+      <DependentUpon>ServiceManagement.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Service_Add.resx">
+      <DependentUpon>Service_Add.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Staff_add.resx">
       <DependentUpon>Staff_add.vb</DependentUpon>

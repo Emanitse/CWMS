@@ -137,7 +137,7 @@ Partial Class Dashboard
         Me.Button2.Name = "Button2"
         Me.Button2.Size = New System.Drawing.Size(242, 43)
         Me.Button2.TabIndex = 8
-        Me.Button2.Text = "Generate Employee Report"
+        Me.Button2.Text = "Service Management"
         Me.Button2.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.Button2.UseVisualStyleBackColor = True
         '
