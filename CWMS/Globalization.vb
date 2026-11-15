@@ -9,7 +9,7 @@ Module Globalization
     Public query, str As String
     Public MenuID, UserID, Fname, Userlevel As String
     Public img() As Byte
-
+    Public state As String
     Sub Connect()
         Try
             If sqlconn.State = ConnectionState.Open Then sqlconn.Close() 'refresh connection

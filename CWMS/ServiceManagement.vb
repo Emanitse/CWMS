@@ -252,10 +252,12 @@ Public Class ServiceManagement
 
     Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
         serviceoption()
+        readservices()
     End Sub
 
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
         packagesoption()
+
     End Sub
 
 
@@ -263,6 +265,7 @@ Public Class ServiceManagement
         Panel1.Controls.Clear()
 
 
+        Dim packagepanel As New FlowLayoutPanel
         Dim addpackage As New Button()
         Dim lbl1, lbl2, lbl3 As New Label
         Dim cb1, cb2 As New ComboBox
@@ -275,12 +278,255 @@ Public Class ServiceManagement
             .ForeColor = Color.White
             .FlatStyle = FlatStyle.Flat
         End With
+        With packagepanel
+            .Name = "PackagePanel"
+            .Size = New Size(1000, 488)
+            .Location = New Point(3, 60)
+            .BackColor = Color.PowderBlue
+            .AutoScroll = True
+            .WrapContents = True
+            ' --- THE ONE-COLUMN SCROLL FIX ---
+            .FlowDirection = FlowDirection.LeftToRight ' Keeps rows ordered normally
+            .WrapContents = False            ' FORCES everything into a single, un-wrapped line
+            .AutoScroll = True                        ' Enables the vertical scrollbar automatically
+
+
+        End With
         AddHandler addpackage.Click, AddressOf addpackage_Click
         Panel1.Controls.Add(addpackage)
+        Panel1.Controls.Add(packagepanel)
+        readpackages()
+    End Sub
+
+    Sub readpackages()
+        Dim packagepanel As FlowLayoutPanel = CType(Panel1.Controls.Find("PackagePanel", True).FirstOrDefault(), FlowLayoutPanel)
+        If packagepanel IsNot Nothing Then
+            packagepanel.Controls.Clear()
+        Else
+            MessageBox.Show("FlowLayoutPanel 'PackagePanel' could not be found.")
+            Exit Sub
+        End If
+
+        str = "SELECT p.PCK, p.Package, p.v_small, p.v_medium, p.v_large, p.v_extra, s.Servicename " &
+          "FROM Packages_tbl p " &
+          "LEFT JOIN servicepackage sp ON p.PCK = sp.PCK " &
+          "LEFT JOIN service_tbl s ON sp.SVC = s.SVC " &
+          "ORDER BY p.PCK"
+
+        cmd = New SqlClient.SqlCommand(str, sqlconn)
+        dr = cmd.ExecuteReader()
+
+        Dim currentPckID As String = ""
+        Dim itemPanel As Panel = Nothing
+        Dim labelTopY As Integer = 160
+
+        While dr.Read()
+            Dim pckId As String = dr("PCK").ToString()
+            Dim packageName As String = dr("Package").ToString()
+            Dim serviceName As String = If(dr("Servicename") Is DBNull.Value, "No Services", dr("Servicename").ToString())
+
+            If pckId <> currentPckID Then
+                currentPckID = pckId
+                labelTopY = 160
+
+                itemPanel = New Panel()
+                itemPanel.Size = New Size(206, 380)
+                itemPanel.BorderStyle = BorderStyle.FixedSingle
+                itemPanel.BackColor = Color.White
+                itemPanel.Margin = New Padding(5)
+
+
+                Dim lblName As New Label()
+                lblName.Text = packageName
+                lblName.Location = New Point(10, 10)
+                lblName.AutoSize = True
+                lblName.Font = New Font("Segoe UI", 11, FontStyle.Bold)
+
+                Dim lblId As New Label()
+                lblId.Text = "ID: " & pckId
+                lblId.Location = New Point(10, 32)
+                lblId.AutoSize = True
+                lblId.ForeColor = Color.Gray
+                lblId.Font = New Font("Segoe UI", 8.5, FontStyle.Regular)
+
+                Dim priceSmall As String = If(dr("v_small") Is DBNull.Value, "N/A", Convert.ToDecimal(dr("v_small")).ToString("N2"))
+                Dim priceMedium As String = If(dr("v_medium") Is DBNull.Value, "N/A", Convert.ToDecimal(dr("v_medium")).ToString("N2"))
+                Dim priceLarge As String = If(dr("v_large") Is DBNull.Value, "N/A", Convert.ToDecimal(dr("v_large")).ToString("N2"))
+                Dim priceExtra As String = If(dr("v_extra") Is DBNull.Value, "N/A", Convert.ToDecimal(dr("v_extra")).ToString("N2"))
+
+                Dim lblPrices As New Label()
+                lblPrices.Text = $"Small: {priceSmall}" & vbCrLf &
+                             $"Medium: {priceMedium}" & vbCrLf &
+                             $"Large: {priceLarge}" & vbCrLf &
+                             $"Extra: {priceExtra}"
+                lblPrices.Location = New Point(12, 55)
+                lblPrices.Size = New Size(180, 75)
+                lblPrices.Font = New Font("Consolas", 9, FontStyle.Regular)
+                lblPrices.ForeColor = Color.DarkSlateGray
+                lblPrices.BackColor = Color.FromArgb(245, 247, 250)
+                lblPrices.Padding = New Padding(5)
+
+                Dim lblLine As New Label()
+                lblLine.Text = "────────────────────"
+                lblLine.Location = New Point(10, 138)
+                lblLine.AutoSize = True
+                lblLine.ForeColor = Color.LightGray
+
+                ' --- NEW: ACTION BUTTONS BLOCK (Placed at the absolute bottom of the card) ---
+
+                ' Configure the Edit Button
+                Dim btnEdit As New Button()
+                btnEdit.Text = "Edit"
+                btnEdit.Size = New Size(85, 30)
+                btnEdit.Location = New Point(12, 338) ' Fixed positioning near the card floor
+                btnEdit.FlatStyle = FlatStyle.Flat
+                btnEdit.BackColor = Color.FromArgb(0, 122, 204) ' Slate Blue
+                btnEdit.ForeColor = Color.White
+                btnEdit.Font = New Font("Segoe UI", 9, FontStyle.Bold)
+                btnEdit.Tag = pckId.ToString ' Store the unique ID here
+                AddHandler btnEdit.Click, AddressOf btnPackageEdit_Click
+
+                ' Configure the Delete Button
+                Dim btnDelete As New Button()
+                btnDelete.Text = "Delete"
+                btnDelete.Size = New Size(85, 30)
+                btnDelete.Location = New Point(107, 338) ' Positioned side-by-side with Edit
+                btnDelete.FlatStyle = FlatStyle.Flat
+                btnDelete.BackColor = Color.FromArgb(209, 52, 56) ' Crimson Red
+                btnDelete.ForeColor = Color.White
+                btnDelete.Font = New Font("Segoe UI", 9, FontStyle.Bold)
+                btnDelete.Tag = pckId ' Store the unique ID here
+                AddHandler btnDelete.Click, AddressOf btnPackageDelete_Click
+
+                ' Add structural elements and the action controls to the panel card
+                itemPanel.Controls.Add(lblName)
+                itemPanel.Controls.Add(lblId)
+                itemPanel.Controls.Add(lblPrices)
+                itemPanel.Controls.Add(lblLine)
+                itemPanel.Controls.Add(btnEdit)
+                itemPanel.Controls.Add(btnDelete)
+
+                packagepanel.Controls.Add(itemPanel)
+            End If
+
+            ' Append the related service strings between the divider line and action buttons
+            If itemPanel IsNot Nothing AndAlso dr("Servicename") IsNot DBNull.Value Then
+                Dim lblService As New Label()
+                lblService.Text = "• " & serviceName
+                lblService.Location = New Point(12, labelTopY)
+                lblService.AutoSize = False
+                lblService.Width = 182
+                ' Caps height at 30 pixels so a massive services list won't bleed down over our buttons
+                lblService.Height = 30
+                lblService.Font = New Font("Segoe UI", 8.5, FontStyle.Regular)
+                lblService.ForeColor = Color.FromArgb(64, 64, 64)
+
+                itemPanel.Controls.Add(lblService)
+
+                labelTopY += 32
+            End If
+        End While
+
+        dr.Close()
+        cmd.Dispose()
+    End Sub
+    Private Sub btnPackageDelete_Click(sender As Object, e As EventArgs)
+        Dim confirm = MsgBox("Do you want to delete this package?", MsgBoxStyle.YesNo + MsgBoxStyle.Question, "Confirm Delete")
+        If confirm = MsgBoxResult.Yes Then
+            Dim btn As Button = CType(sender, Button)
+            Dim packageId As String = btn.Tag.ToString()
+            str = "DELETE FROM packages_tbl WHERE PCK = @PCK"
+            cmd = New SqlCommand(str, sqlconn)
+            cmd.Parameters.AddWithValue("@PCK", packageId)
+            cmd.ExecuteNonQuery()
+            cmd.Dispose()
+            str = "DELETE FROM ServicePackage WHERE PCK = @PCK"
+            cmd = New SqlCommand(str, sqlconn)
+            cmd.Parameters.AddWithValue("@PCK", packageId)
+            cmd.ExecuteNonQuery()
+            cmd.Dispose()
+            MsgBox("Package deleted successfully.", MsgBoxStyle.Information, "Delete Package")
+            readpackages()
+        End If
+
+
     End Sub
     Private Sub addpackage_Click(sender As Object, e As EventArgs)
+        Packages_Add.StartPosition = FormStartPosition.Manual
+        Packages_Add.Location = New Point(300, 200)
         Packages_Add.AutoNumber()
-        'Packages_Add.addbuttons()
+        Packages_Add.addbuttons()
+        Packages_Add.ShowDialog()
+
+    End Sub
+
+    Private Sub btnPackageEdit_Click(sender As Object, e As EventArgs)
+
+        Dim btn As Button = CType(sender, Button)
+        Dim packageId As String = btn.Tag.ToString()
+        Packages_Add.TextBox1.Text = packageId
+
+        str = "Select * from packages_tbl where PCK = '" & packageId & "'"
+        cmd = New SqlCommand(str, sqlconn)
+        dr = cmd.ExecuteReader()
+        While dr.Read
+            Packages_Add.TextBox2.Text = dr("Package").ToString()
+            Packages_Add.ComboBox2.Text = dr("v_type").ToString()
+
+        End While
+        dr.Close()
+        cmd.Dispose()
+
+
+        loadpackageinclude(packageId)
+        loadprices(packageId)
+        Packages_Add.StartPosition = FormStartPosition.Manual
+        Packages_Add.Location = New Point(300, 200)
+        Packages_Add.updatebuttons()
         Packages_Add.ShowDialog()
     End Sub
+
+    Sub loadpackageinclude(ByVal pckid As String)
+        Packages_Add.DataGridView1.Rows.Clear()
+        str = "Select * from ServicePackage as A Inner Join Service_tbl as B on A.SVC = B.SVC where A.PCK = '" & pckid.ToString & "'"
+        cmd = New SqlCommand(str, sqlconn)
+        dr = cmd.ExecuteReader()
+        While dr.Read
+            Packages_Add.DataGridView1.Rows.Add(dr("SVC"), dr("Servicename"), dr("v_type"), "Remove")
+        End While
+        dr.Close()
+        cmd.Dispose()
+        Packages_Add.Label7.Text = Packages_Add.DataGridView1.Rows.Count
+    End Sub
+    Sub loadprices(ByVal packageid)
+        Dim smalltext As TextBox = CType(Packages_Add.Panel1.Controls.Find("txt_small", True).FirstOrDefault(), TextBox)
+        Dim mediumtext As TextBox = CType(Packages_Add.Panel1.Controls.Find("txt_medium", True).FirstOrDefault(), TextBox)
+        Dim largetext As TextBox = CType(Packages_Add.Panel1.Controls.Find("txt_large", True).FirstOrDefault(), TextBox)
+        Dim extratext As TextBox = CType(Packages_Add.Panel1.Controls.Find("txt_Extra", True).FirstOrDefault(), TextBox)
+
+        str = "Select * from packages_tbl where PCK = '" & packageid & "'"
+        cmd = New SqlCommand(str, sqlconn)
+        dr = cmd.ExecuteReader()
+        While dr.Read
+            If smalltext IsNot Nothing Then
+                smalltext.Text = dr("v_small").ToString()
+            End If
+            If mediumtext IsNot Nothing Then
+                mediumtext.Text = dr("v_medium").ToString()
+            End If
+
+            If largetext IsNot Nothing Then
+                largetext.Text = dr("v_large").ToString()
+            End If
+
+            If extratext IsNot Nothing Then
+                extratext.Text = dr("v_extra").ToString()
+            End If
+
+        End While
+        dr.Close()
+        cmd.Dispose()
+
+    End Sub
+
 End Class

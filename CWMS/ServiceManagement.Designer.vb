@@ -50,7 +50,7 @@ Partial Class ServiceManagement
         '
         Me.Panel1.Location = New System.Drawing.Point(12, 67)
         Me.Panel1.Name = "Panel1"
-        Me.Panel1.Size = New System.Drawing.Size(1010, 494)
+        Me.Panel1.Size = New System.Drawing.Size(1010, 645)
         Me.Panel1.TabIndex = 5
         '
         'Button2
@@ -66,7 +66,7 @@ Partial Class ServiceManagement
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
-        Me.ClientSize = New System.Drawing.Size(1070, 573)
+        Me.ClientSize = New System.Drawing.Size(1070, 724)
         Me.ControlBox = False
         Me.Controls.Add(Me.Button2)
         Me.Controls.Add(Me.Panel1)

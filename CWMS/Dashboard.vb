@@ -200,4 +200,8 @@ Public Class Dashboard
 
         End With
     End Sub
+
+    Private Sub Button8_Click(sender As Object, e As EventArgs) Handles Button8.Click
+        Scan.ShowDialog()
+    End Sub
 End Class

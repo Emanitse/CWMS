@@ -147,8 +147,7 @@ Public Class Service_Add
             .Controls.Add(lrgtxt)
             .Controls.Add(lbl4)
             .Controls.Add(xtrlrg)
-            .Controls.Add(btnsave)
-            .Controls.Add(btncncl)
+
         End With
         AddHandler smalltxt.Leave, AddressOf TextBox_DecimalFormat
         AddHandler mdmtxt.Leave, AddressOf TextBox_DecimalFormat
@@ -161,7 +160,7 @@ Public Class Service_Add
         Dim currentTextBox As TextBox = CType(sender, TextBox)
         Dim val1 As Decimal
 
-        ' Sinusuri ang text ng textbox na nag-trigger ng event
+
         If Decimal.TryParse(currentTextBox.Text, val1) Then
             currentTextBox.Text = val1.ToString("F2")
         Else

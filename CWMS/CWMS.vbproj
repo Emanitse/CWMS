@@ -146,6 +146,12 @@
     <Compile Include="Packages_Add.vb">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Packages_services.Designer.vb">
+      <DependentUpon>Packages_services.vb</DependentUpon>
+    </Compile>
+    <Compile Include="Packages_services.vb">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Payment.Designer.vb">
       <DependentUpon>Payment.vb</DependentUpon>
     </Compile>
@@ -247,6 +253,12 @@
     <Compile Include="Start.vb">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Transaction.Designer.vb">
+      <DependentUpon>Transaction.vb</DependentUpon>
+    </Compile>
+    <Compile Include="Transaction.vb">
+      <SubType>Form</SubType>
+    </Compile>
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Categorymanager.resx">
@@ -270,6 +282,9 @@
     <EmbeddedResource Include="IDprint.rdlc" />
     <EmbeddedResource Include="Packages_Add.resx">
       <DependentUpon>Packages_Add.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Packages_services.resx">
+      <DependentUpon>Packages_services.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Payment.resx">
       <DependentUpon>Payment.vb</DependentUpon>
@@ -318,6 +333,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Start.resx">
       <DependentUpon>Start.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Transaction.resx">
+      <DependentUpon>Transaction.vb</DependentUpon>
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
