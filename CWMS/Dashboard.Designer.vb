@@ -43,6 +43,7 @@ Partial Class Dashboard
         Me.PictureBox3 = New System.Windows.Forms.PictureBox()
         Me.PictureBox1 = New System.Windows.Forms.PictureBox()
         Me.PictureBox2 = New System.Windows.Forms.PictureBox()
+        Me.FlowLayoutPanel1 = New System.Windows.Forms.FlowLayoutPanel()
         Me.Panel1.SuspendLayout()
         CType(Me.PictureBox4, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.PictureBox3, System.ComponentModel.ISupportInitialize).BeginInit()
@@ -172,7 +173,7 @@ Partial Class Dashboard
         Me.Button5.Name = "Button5"
         Me.Button5.Size = New System.Drawing.Size(242, 43)
         Me.Button5.TabIndex = 11
-        Me.Button5.Text = "Generate Commission Report"
+        Me.Button5.Text = "Generate Transaction Report"
         Me.Button5.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.Button5.UseVisualStyleBackColor = True
         '
@@ -191,6 +192,7 @@ Partial Class Dashboard
         '
         Me.Panel1.BackColor = System.Drawing.Color.FromArgb(CType(CType(120, Byte), Integer), CType(CType(180, Byte), Integer), CType(CType(235, Byte), Integer))
         Me.Panel1.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Zoom
+        Me.Panel1.Controls.Add(Me.FlowLayoutPanel1)
         Me.Panel1.Controls.Add(Me.Button8)
         Me.Panel1.Location = New System.Drawing.Point(274, 7)
         Me.Panel1.Name = "Panel1"
@@ -199,7 +201,7 @@ Partial Class Dashboard
         '
         'Button8
         '
-        Me.Button8.Location = New System.Drawing.Point(1020, 5)
+        Me.Button8.Location = New System.Drawing.Point(12, 5)
         Me.Button8.Name = "Button8"
         Me.Button8.Size = New System.Drawing.Size(263, 38)
         Me.Button8.TabIndex = 0
@@ -259,6 +261,15 @@ Partial Class Dashboard
         Me.PictureBox2.TabIndex = 0
         Me.PictureBox2.TabStop = False
         '
+        'FlowLayoutPanel1
+        '
+        Me.FlowLayoutPanel1.BackColor = System.Drawing.SystemColors.HotTrack
+        Me.FlowLayoutPanel1.FlowDirection = System.Windows.Forms.FlowDirection.TopDown
+        Me.FlowLayoutPanel1.Location = New System.Drawing.Point(12, 49)
+        Me.FlowLayoutPanel1.Name = "FlowLayoutPanel1"
+        Me.FlowLayoutPanel1.Size = New System.Drawing.Size(469, 517)
+        Me.FlowLayoutPanel1.TabIndex = 1
+        '
         'Dashboard
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
@@ -316,4 +327,5 @@ Partial Class Dashboard
     Friend WithEvents PictureBox4 As PictureBox
     Friend WithEvents Button7 As Button
     Friend WithEvents Button8 As Button
+    Friend WithEvents FlowLayoutPanel1 As FlowLayoutPanel
 End Class

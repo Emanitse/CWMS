@@ -217,6 +217,18 @@
     <Compile Include="ScanFingerPrint.vb">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="SelectCustomer.Designer.vb">
+      <DependentUpon>SelectCustomer.vb</DependentUpon>
+    </Compile>
+    <Compile Include="SelectCustomer.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="SelectService.Designer.vb">
+      <DependentUpon>SelectService.vb</DependentUpon>
+    </Compile>
+    <Compile Include="SelectService.vb">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="ServiceManagement.Designer.vb">
       <DependentUpon>ServiceManagement.vb</DependentUpon>
     </Compile>
@@ -257,6 +269,12 @@
       <DependentUpon>Transaction.vb</DependentUpon>
     </Compile>
     <Compile Include="Transaction.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="TransactionReceipt.Designer.vb">
+      <DependentUpon>TransactionReceipt.vb</DependentUpon>
+    </Compile>
+    <Compile Include="TransactionReceipt.vb">
       <SubType>Form</SubType>
     </Compile>
   </ItemGroup>
@@ -310,11 +328,18 @@
     <EmbeddedResource Include="PrintID.resx">
       <DependentUpon>PrintID.vb</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="PrintReceipt.rdlc" />
     <EmbeddedResource Include="Scan.resx">
       <DependentUpon>Scan.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="ScanFingerPrint.resx">
       <DependentUpon>ScanFingerPrint.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="SelectCustomer.resx">
+      <DependentUpon>SelectCustomer.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="SelectService.resx">
+      <DependentUpon>SelectService.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="ServiceManagement.resx">
       <DependentUpon>ServiceManagement.vb</DependentUpon>
@@ -337,6 +362,10 @@
     <EmbeddedResource Include="Transaction.resx">
       <DependentUpon>Transaction.vb</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="TransactionReceipt.resx">
+      <DependentUpon>TransactionReceipt.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="TransactionReportrdlc.rdlc" />
   </ItemGroup>
   <ItemGroup>
     <None Include="DataSet1.xsc">

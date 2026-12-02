@@ -45,6 +45,7 @@ Partial Class ServiceManagement
         Me.Button1.TabIndex = 4
         Me.Button1.Text = "Services"
         Me.Button1.UseVisualStyleBackColor = True
+        Me.Button1.Visible = False
         '
         'Panel1
         '
@@ -61,6 +62,7 @@ Partial Class ServiceManagement
         Me.Button2.TabIndex = 6
         Me.Button2.Text = "Packages"
         Me.Button2.UseVisualStyleBackColor = True
+        Me.Button2.Visible = False
         '
         'ServiceManagement
         '

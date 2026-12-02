@@ -1,4 +1,5 @@
-﻿Imports System.Drawing.Drawing2D
+﻿Imports System.Data.SqlClient
+Imports System.Drawing.Drawing2D
 Imports System.Runtime.InteropServices
 Imports System.Windows.Forms.VisualStyles.VisualStyleElement
 Imports System.Windows.Forms.VisualStyles.VisualStyleElement.TaskbarClock
@@ -40,6 +41,7 @@ Public Class Dashboard
 
     Private Sub Form1_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Panel1.Region = Region.FromHrgn(CreateRoundRectRgn(0, 0, Panel1.Width, Panel1.Height, 30, 30))
+        loadslots()
     End Sub
 
 
@@ -177,6 +179,125 @@ Public Class Dashboard
         End If
     End Sub
 
+    Sub loadslots()
+        FlowLayoutPanel1.Controls.Clear()
+        Dim query As String = "
+        SELECT 
+            A.Slot,
+            ISNULL(B.Status, 'Available') AS SlotStatus,
+            LTRIM(RTRIM(CONCAT(C.Fname, ' ', C.Lname, ' ', C.Extension))) AS Staff,
+            ISNULL(D.plateNumber, '') AS PlateNumber
+        FROM slot_tbl AS A
+        LEFT JOIN Service_progress AS B 
+            ON B.SlotNumber = A.Slot 
+            AND B.Status IN ('On Progress', 'On going')
+        LEFT JOIN Staff_Tbl AS C 
+            ON C.Staffid = B.Staffid
+        LEFT JOIN vehicle_reg AS D 
+            ON D.rec = B.VID
+        ORDER BY A.Slot ASC;"
+
+        ' Clear existing cards before reloading
+        FlowLayoutPanel1.Controls.Clear()
+
+        Try
+
+            Using cmd As New SqlCommand(query, sqlconn)
+                Using reader As SqlDataReader = cmd.ExecuteReader()
+                    While reader.Read()
+                        Dim slotRaw As String = reader("Slot").ToString().Trim()
+                        Dim slotNum As String = slotRaw.Replace("Slot", "").Trim()
+                        Dim status As String = reader("SlotStatus").ToString()
+                        Dim staff As String = reader("Staff").ToString()
+                        Dim plate As String = reader("PlateNumber").ToString()
+
+                        ' 1. Create the Card Panel
+                        Dim pnl As New Panel With {
+                                .Size = New Size(220, 110),
+                                .BackColor = Color.FromArgb(185, 211, 238),
+                                .BorderStyle = BorderStyle.FixedSingle,
+                                .Margin = New Padding(6)
+                            }
+
+                        ' 2. Create Plate Number Label (Top-Left)
+                        Dim lblPlate As New Label With {
+                                .Text = If(status = "Available", "Plate Number", plate),
+                                .Font = New Font("Segoe UI", 10, FontStyle.Bold),
+                                .Location = New Point(12, 12),
+                                .AutoSize = True
+                            }
+
+                        ' 3. Create Status Label (Top-Right)
+                        Dim lblStatus As New Label With {
+                                .Text = status,
+                                .Font = New Font("Segoe UI", 9, FontStyle.Regular),
+                                .ForeColor = If(status = "Available", Color.Black, Color.Green),
+                                .Location = New Point(135, 14),
+                                .AutoSize = True
+                            }
+
+                        ' 4. Create Staff Name Label (Middle-Left)
+                        Dim lblStaff As New Label With {
+                                .Text = If(status = "Available", "Staff Name", If(String.IsNullOrWhiteSpace(staff), "No Staff", staff)),
+                                .Font = New Font("Segoe UI", 9, FontStyle.Regular),
+                                .Location = New Point(12, 40),
+                                .AutoSize = True
+                            }
+
+                        Dim isJobInProgress As Boolean = (status <> "Available")
+
+                        Dim btnSlot As New System.Windows.Forms.Button With {
+                        .Text = "Slot " & slotNum,
+                        .Size = New Size(194, 26),
+                        .Location = New Point(12, 72),
+                        .BackColor = If(isJobInProgress, Color.White, Color.LightGray),
+                        .FlatStyle = FlatStyle.Standard,
+                        .Enabled = isJobInProgress,
+                        .Tag = slotNum
+                            }
+                        AddHandler btnSlot.Click, AddressOf SlotButton_Click
+
+                        ' Add all controls to the card, then add the card to FlowLayoutPanel1
+                        pnl.Controls.Add(lblPlate)
+                        pnl.Controls.Add(lblStatus)
+                        pnl.Controls.Add(lblStaff)
+                        pnl.Controls.Add(btnSlot)
+
+                        FlowLayoutPanel1.Controls.Add(pnl)
+                    End While
+                End Using
+            End Using
+
+        Catch ex As Exception
+            MessageBox.Show("Error loading slots: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
+    End Sub
+    Private Sub SlotButton_Click(sender As Object, e As EventArgs)
+        Dim clickedButton As System.Windows.Forms.Button = DirectCast(sender, System.Windows.Forms.Button)
+        Dim selectedSlot As String = "Slot " + clickedButton.Tag.ToString()
+        Dim confirm = MsgBox("Do you want make this job progress complete?", MsgBoxStyle.YesNo)
+        If confirm = MsgBoxResult.Yes Then
+            deleteonprogress(selectedSlot)
+            updateslot(selectedSlot)
+            loadslots()
+            MsgBox("Slots Have been update", MsgBoxStyle.Information)
+        End If
+
+    End Sub
+    Sub deleteonprogress(ByVal slotnumber As String)
+
+        query = "Delete from Service_progress where SlotNumber = '" & slotnumber & "'"
+        cmd = New SqlCommand(query, sqlconn)
+        cmd.ExecuteNonQuery()
+        cmd.Dispose()
+
+    End Sub
+    Sub updateslot(ByVal slotnumber As String)
+        query = "Update slot_tbl set Status = 'Available' where Slot = '" & slotnumber & "'"
+        cmd = New SqlCommand(query, sqlconn)
+        cmd.ExecuteNonQuery()
+        cmd.Dispose()
+    End Sub
     Private Sub Panel1_Paint(sender As Object, e As PaintEventArgs) Handles Panel1.Paint
 
     End Sub
@@ -203,5 +324,9 @@ Public Class Dashboard
 
     Private Sub Button8_Click(sender As Object, e As EventArgs) Handles Button8.Click
         Scan.ShowDialog()
+    End Sub
+
+    Private Sub Label5_Click(sender As Object, e As EventArgs)
+
     End Sub
 End Class

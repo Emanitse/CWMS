@@ -32,13 +32,23 @@ Public Class Scan
                 dr.Close()
                 cmd.Dispose()
 
-
+                Me.Hide()
                 Transaction.ShowDialog()
-                Me.Close()
+                txtScan.Clear()
             Else
                 MsgBox("Invalid QRCOde")
                 txtScan.Clear()
             End If
         End If
+    End Sub
+
+    Private Sub Scan_Click(sender As Object, e As EventArgs) Handles Me.Click
+        txtScan.Focus()
+    End Sub
+
+    Private Sub LinkLabel1_LinkClicked(sender As Object, e As LinkLabelLinkClickedEventArgs) Handles LinkLabel1.LinkClicked
+        Me.Hide()
+        Transaction.ShowDialog(Dashboard)
+        txtScan.Clear()
     End Sub
 End Class
