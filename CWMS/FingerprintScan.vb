@@ -1,225 +1,472 @@
 ﻿Imports System.Data.SqlClient
-Imports ZKFPEngXControl
-Imports System.Runtime.InteropServices
-Imports System.Windows.Forms.VisualStyles.VisualStyleElement
-Imports System.Windows.Controls
-Imports System.IO
 Imports System.Drawing
-Imports System.Reflection.Emit
-
-
+Imports System.IO
+Imports System.Runtime.InteropServices
+Imports ZKFPEngXControl
 
 Public Class FingerprintScan
+    Private Const MaxSavedFingerprintsPerEmployee As Integer = 1
+    Private Const SameFingerScanPresses As Integer = 3
+
     Public recnumber As String
     Public countfinger As Integer
     Private WithEvents AxZKFPEngX1 As ZKFPEngXControl.ZKFPEngX
-
     Private strTemplate As String = ""
-    Private Sub FingerprintScan_Load(sender As Object, e As EventArgs) Handles MyBase.Load
-        Connect()
-        AutoNumber()
-        countfingerprint()
+    Private isEngineReady As Boolean = False
+    Private isProcessingEnroll As Boolean = False
+    Private isEnrollingCycleActive As Boolean = False
+    Private lastFrameTick As Integer = 0
+    Private btnDone As Button
 
+    Private Sub FingerprintScan_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        EnsureConnectionOpen()
+        AutoNumber()
+        RefreshEnrollmentUiState()
+        Timer1.Interval = 1000
+    End Sub
+
+    Private Sub EnsureConnectionOpen()
+        If sqlconn.State = ConnectionState.Closed Then
+            sqlconn.Open()
+        End If
+    End Sub
+
+    Private Function CreateCommand(ByVal sqlText As String, ByVal cmdType As CommandType) As SqlCommand
+        EnsureConnectionOpen()
+        Dim cmd As New SqlCommand(sqlText, sqlconn)
+        cmd.CommandType = cmdType
+        cmd.CommandTimeout = 60
+        Return cmd
+    End Function
+
+    Private Sub InvokeUI(action As Action)
+        If Me.IsDisposed OrElse Not Me.IsHandleCreated Then Return
+        If Me.InvokeRequired Then
+            Me.Invoke(action)
+        Else
+            action()
+        End If
+    End Sub
+
+    Private Sub SetDoneButtonVisible(ByVal visible As Boolean)
+        If visible Then
+            If btnDone Is Nothing Then
+                btnDone = New Button() With {
+                    .Name = "btnDone",
+                    .Text = "Done",
+                    .Size = New Size(Button2.Width, Button2.Height),
+                    .Location = New Point(Button2.Left, Button2.Top - Button2.Height - 8),
+                    .BackColor = Color.SeaGreen,
+                    .ForeColor = Color.White,
+                    .FlatStyle = FlatStyle.Flat,
+                    .Anchor = Button2.Anchor
+                }
+                AddHandler btnDone.Click, AddressOf BtnDone_Click
+                Me.Controls.Add(btnDone)
+            End If
+            btnDone.Visible = True
+            btnDone.BringToFront()
+        ElseIf btnDone IsNot Nothing Then
+            btnDone.Visible = False
+        End If
+    End Sub
+
+    Private Sub SetScanButtonEnabled(ByVal enabled As Boolean)
+        If Button1 IsNot Nothing Then
+            Button1.Enabled = enabled
+        End If
+    End Sub
+
+    Private Sub RefreshEnrollmentUiState()
+        countfingerprint()
+        Dim limitReached As Boolean = (countfinger >= MaxSavedFingerprintsPerEmployee)
+        SetDoneButtonVisible(limitReached)
+        SetScanButtonEnabled(Not limitReached AndAlso Not isEnrollingCycleActive)
+    End Sub
+
+    Private Sub BtnDone_Click(sender As Object, e As EventArgs)
+        Me.Close()
     End Sub
 
     Sub countfingerprint()
-        str = "Select count(*) as countf from FingerPirnt_tbl where Staff_id = '" & Staff_add.Txt_EmpID.Text & "'"
-        cmd = New SqlCommand(str, sqlconn)
-        dr = cmd.ExecuteReader
-        While dr.Read
-            countfinger = dr("countf")
-        End While
-        dr.Close()
-        cmd.Dispose()
+        Try
+            Dim empId As String = Staff_add.Txt_EmpID.Text.Trim()
+            If String.IsNullOrWhiteSpace(empId) Then
+                countfinger = 0
+                Return
+            End If
+
+            Dim sql As String = "SELECT COUNT(*) FROM dbo.FingerPirnt_tbl WITH (NOLOCK) WHERE Staff_id = @Staff_id"
+            Using connCount As New SqlConnection(sqlconn.ConnectionString)
+                connCount.Open()
+                Using cmdCount As New SqlCommand(sql, connCount)
+                    cmdCount.CommandTimeout = 60
+                    cmdCount.Parameters.Add("@Staff_id", SqlDbType.VarChar, 50).Value = empId
+                    countfinger = Convert.ToInt32(cmdCount.ExecuteScalar())
+                End Using
+            End Using
+        Catch ex As Exception
+            MessageBox.Show("Error counting fingerprints: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
     End Sub
-
-
 
     Sub CreateNewAutoNumber()
         Try
-            Dim cmd As New SqlCommand
-            With cmd
-                .Connection = sqlconn
-                .CommandText = "SP_AutoNumber"
-                .CommandType = CommandType.StoredProcedure
-                .Parameters.AddWithValue("@pfx", "REC")
-            End With
-            cmd.ExecuteScalar()
-            cmd.Dispose()
+            Using cmdSp As SqlCommand = CreateCommand("SP_AutoNumber", CommandType.StoredProcedure)
+                cmdSp.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "REC"
+                cmdSp.ExecuteNonQuery()
+            End Using
         Catch ex As Exception
-            MsgBox(ex.Message)
+            MessageBox.Show("AutoNumber procedure error: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
         End Try
     End Sub
 
     Sub AutoNumber()
-        Dim number As String
-        str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx"
-        cmd = New SqlClient.SqlCommand(str, sqlconn)
-        With cmd
-            .Parameters.AddWithValue("@pfx", "REC")
-            If IsDBNull(cmd.ExecuteScalar) Then
-                CreateNewAutoNumber()
-                Dim number1 As String
-                str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx"
-                cmd = New SqlClient.SqlCommand(str, sqlconn)
-                With cmd
-                    .Parameters.AddWithValue("@pfx  ", "REC")
-                    number1 = Convert.ToString(cmd.ExecuteScalar)
-                    recnumber = number1
-                End With
-                cmd.ExecuteNonQuery()
-                cmd.Dispose()
-            Else
-                number = Convert.ToString(cmd.ExecuteScalar)
-                recnumber = number
-            End If
-        End With
-        cmd.ExecuteNonQuery()
-        cmd.Dispose()
-    End Sub
-    Private Sub AxZKFPEngX1_OnCapture(ByVal ActionResult As Boolean, ByVal ATemplate As Object) Handles AxZKFPEngX1.OnCapture
         Try
-            ' 1. Pull the textual mathematical string data into local system memory allocations
-            strTemplate = AxZKFPEngX1.GetTemplateAsString()
+            Dim sql As String = "SELECT MAX(NewNumber) FROM Autonumber WITH (NOLOCK) WHERE pfx = @pfx"
 
-            ' 2. Use a Direct Graphics pipeline to paste the image directly onto your PictureBox canvas matrix
-            ' Note: Update 'PictureBox1' to match whatever your layout component name is set to.
-            Using g As Graphics = PictureBox1.CreateGraphics()
-                Dim hdc As IntPtr = g.GetHdc()
+            Using cmdNum As SqlCommand = CreateCommand(sql, CommandType.Text)
+                cmdNum.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "REC"
+                Dim result As Object = cmdNum.ExecuteScalar()
 
-                ' Force the ZK image processing framework to paint inside the PictureBox window bounds
-                AxZKFPEngX1.PrintImageAt(hdc.ToInt32(), 0, 0, PictureBox1.Width, PictureBox1.Height)
+                If result Is Nothing OrElse IsDBNull(result) Then
+                    CreateNewAutoNumber()
+                    Using cmdRetry As SqlCommand = CreateCommand(sql, CommandType.Text)
+                        cmdRetry.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "REC"
+                        Dim retryResult As Object = cmdRetry.ExecuteScalar()
+                        recnumber = If(retryResult IsNot Nothing AndAlso Not IsDBNull(retryResult), retryResult.ToString(), "")
+                    End Using
+                Else
+                    recnumber = result.ToString()
+                End If
+            End Using
+        Catch ex As Exception
+            MessageBox.Show("AutoNumber error: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
+    End Sub
 
-                ' Release the system device pointer immediately to prevent memory leaks or frozen frames
-                g.ReleaseHdc(hdc)
+    Private Sub DrawScannerImageToPictureBox()
+        If AxZKFPEngX1 Is Nothing OrElse Not isEngineReady Then Return
+        If PictureBox1.Width <= 0 OrElse PictureBox1.Height <= 0 Then Return
+
+        Dim bmp As New Bitmap(PictureBox1.Width, PictureBox1.Height)
+        Try
+            Using memoryGraphics As Graphics = Graphics.FromImage(bmp)
+                Dim hdc As IntPtr = memoryGraphics.GetHdc()
+                Try
+                    If AxZKFPEngX1 Is Nothing Then Return
+                    AxZKFPEngX1.PrintImageAt(hdc.ToInt32(), 0, 0, PictureBox1.Width, PictureBox1.Height)
+                Finally
+                    memoryGraphics.ReleaseHdc(hdc)
+                End Try
             End Using
 
-            ' Refresh the screen layout container to present structural changes instantly
-            PictureBox1.Invalidate()
-            Me.Text = "Scan Status: Fingerprint Matrix Captured Successfully!"
-
-        Catch ex As Exception
-            MessageBox.Show("Drawing Loop Execution Error: " & ex.Message, "UI Paint Error")
+            If PictureBox1.Image IsNot Nothing Then
+                PictureBox1.Image.Dispose()
+            End If
+            PictureBox1.Image = bmp
+            bmp = Nothing
+        Catch
+            If bmp IsNot Nothing Then
+                bmp.Dispose()
+            End If
         End Try
     End Sub
 
     Private Sub AxZKFPEngX1_OnImageReceived(ByRef AImageValid As Boolean) Handles AxZKFPEngX1.OnImageReceived
-        If AImageValid Then
-            Try
-                ' 1. Create a blank permanent drawing surface in system memory that matches your PictureBox dimensions
-                Dim bmp As New Bitmap(PictureBox1.Width, PictureBox1.Height)
+        If Not AImageValid OrElse isProcessingEnroll Then Return
 
-                ' 2. Use a persistent memory graphics object instead of temporary screen pixels
-                Using memoryGraphics As Graphics = Graphics.FromImage(bmp)
-                    Dim hdc As IntPtr = memoryGraphics.GetHdc()
+        Dim nowTick As Integer = Environment.TickCount
+        If (nowTick - lastFrameTick) < 65 Then Return
+        lastFrameTick = nowTick
 
-                    ' Force the biometric device framework to paint onto our stable memory bitmap
-                    AxZKFPEngX1.PrintImageAt(hdc.ToInt32(), 0, 0, PictureBox1.Width, PictureBox1.Height)
-
-                    memoryGraphics.ReleaseHdc(hdc)
-                End Using
-
-                ' 3. Safely dispose of any old visual image data left in the picturebox to prevent memory leaks
-                If PictureBox1.Image IsNot Nothing Then
-                    PictureBox1.Image.Dispose()
-
-                End If
-
-                ' 4. Lock the bitmap permanently onto your WinForm layout control!
-                PictureBox1.Image = bmp
-                Label2.Text = 2
-                Timer1.Start()
-                countfingerprint()
-            Catch ex As Exception
-                ' Safely absorb minor background streaming frame drop exceptions
-            End Try
-        End If
-
-
+        InvokeUI(Sub()
+                     DrawScannerImageToPictureBox()
+                 End Sub)
     End Sub
-    Sub scanfingerprint()
 
+    Private Sub AxZKFPEngX1_OnCapture(ByVal ActionResult As Boolean, ByVal ATemplate As Object) Handles AxZKFPEngX1.OnCapture
+        If isProcessingEnroll Then Return
+
+        InvokeUI(Sub()
+                     If Not ActionResult Then
+                         Label1.Text = "Scanner Status: Poor scan. Lift and press the SAME finger again."
+                         Return
+                     End If
+
+                     DrawScannerImageToPictureBox()
+                     Label1.Text = "Scanner Status: Press the SAME finger again until enrollment finishes..."
+                 End Sub)
+    End Sub
+
+    Private Sub AxZKFPEngX1_OnEnroll(ByVal ActionResult As Boolean, ByVal ATemplate As Object) Handles AxZKFPEngX1.OnEnroll
+        If isProcessingEnroll Then Return
+        isProcessingEnroll = True
+
+        InvokeUI(Sub()
+                     Try
+                         If Not ActionResult Then
+                             strTemplate = ""
+                             isEnrollingCycleActive = False
+                             SetScanButtonEnabled(True)
+                             Label1.Text = "Scanner Status: Enrollment failed. Click Scan to try again."
+                             MessageBox.Show("Enrollment did not match across all scans. Please use the exact same finger from the first scan to the last.",
+                                             "Enrollment Mismatch", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                             Return
+                         End If
+
+                         If AxZKFPEngX1 Is Nothing OrElse Not isEngineReady Then
+                             isEnrollingCycleActive = False
+                             SetScanButtonEnabled(True)
+                             Label1.Text = "Scanner Status: Scanner is not initialized."
+                             Return
+                         End If
+
+                         strTemplate = AxZKFPEngX1.GetTemplateAsString()
+                         If String.IsNullOrWhiteSpace(strTemplate) AndAlso ATemplate IsNot Nothing Then
+                             strTemplate = ATemplate.ToString()
+                         End If
+
+                         If String.IsNullOrWhiteSpace(strTemplate) Then
+                             isEnrollingCycleActive = False
+                             SetScanButtonEnabled(True)
+                             Label1.Text = "Scanner Status: Empty template. Click Scan to try again."
+                             Return
+                         End If
+
+                         countfingerprint()
+                         If countfinger >= MaxSavedFingerprintsPerEmployee Then
+                             strTemplate = ""
+                             isEnrollingCycleActive = False
+                             SetDoneButtonVisible(True)
+                             SetScanButtonEnabled(False)
+                             Label1.Text = "Scanner Status: Maximum of 1 saved fingerprint reached for this employee."
+                             MessageBox.Show("This employee already has 1 saved fingerprint record. Delete the existing record first to enroll a new one.",
+                                             "Limit Reached", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                             Return
+                         End If
+
+                         Dim existingStaffId As String = ""
+                         If IsFingerprintAlreadyRegistered(strTemplate, existingStaffId) Then
+                             strTemplate = ""
+                             isEnrollingCycleActive = False
+                             SetScanButtonEnabled(True)
+                             Label1.Text = "Scanner Status: Fingerprint already exists in database. Click Scan to retry."
+                             MessageBox.Show("This fingerprint is already registered" &
+                                             If(String.IsNullOrWhiteSpace(existingStaffId), ".", " under Staff ID: " & existingStaffId & "."),
+                                             "Duplicate Fingerprint", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                             Return
+                         End If
+
+                         Me.Text = "Scan Status: Same-Finger Enrollment Verified!"
+                         Label1.Text = "Scanner Status: Verified. Saving..."
+                         Label2.Text = "1"
+                         Timer1.Start()
+                     Catch ex As Exception
+                         strTemplate = ""
+                         isEnrollingCycleActive = False
+                         SetScanButtonEnabled(True)
+                         MessageBox.Show("Enrollment Error: " & ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+                     Finally
+                         isProcessingEnroll = False
+                     End Try
+                 End Sub)
+    End Sub
+
+    Private Function IsFingerprintAlreadyRegistered(ByVal newTemplateStr As String, ByRef matchedStaffId As String) As Boolean
+        matchedStaffId = ""
+        If AxZKFPEngX1 Is Nothing OrElse String.IsNullOrWhiteSpace(newTemplateStr) Then Return False
+
+        Dim sql As String = "SELECT Staff_id, FPrint FROM dbo.FingerPirnt_tbl WITH (NOLOCK) WHERE FPrint IS NOT NULL"
+
+        Using connCheck As New SqlConnection(sqlconn.ConnectionString)
+            connCheck.Open()
+            Using cmdCheck As New SqlCommand(sql, connCheck)
+                cmdCheck.CommandTimeout = 60
+                Using reader As SqlDataReader = cmdCheck.ExecuteReader()
+                    Dim regChanged As Boolean = False
+                    While reader.Read()
+                        Dim storedTemplateStr As String = reader("FPrint").ToString()
+                        If String.IsNullOrWhiteSpace(storedTemplateStr) Then Continue While
+
+                        If AxZKFPEngX1.VerFingerFromStr(storedTemplateStr, newTemplateStr, False, regChanged) Then
+                            matchedStaffId = reader("Staff_id").ToString()
+                            Return True
+                        End If
+                    End While
+                End Using
+            End Using
+        End Using
+
+        Return False
+    End Function
+
+    Private Sub ArmEnrollmentCycle()
+        Timer1.Stop()
         If PictureBox1.Image IsNot Nothing Then
             PictureBox1.Image.Dispose()
+            PictureBox1.Image = Nothing
         End If
-        PictureBox1.Image = Nothing
-        PictureBox1.Refresh()
-
 
         strTemplate = ""
+        If AxZKFPEngX1 Is Nothing OrElse Not isEngineReady Then
+            isEnrollingCycleActive = False
+            SetScanButtonEnabled(True)
+            Label1.Text = "Scanner Status: Scanner not ready."
+            Return
+        End If
 
+        isEnrollingCycleActive = True
+        SetScanButtonEnabled(False)
+        AxZKFPEngX1.IsRegister = True
+        Try
+            AxZKFPEngX1.EnrollCount = SameFingerScanPresses
+        Catch
+            ' Ignore if EnrollCount is fixed/read-only on this SDK version
+        End Try
 
-        Label1.Text = "Scanner Status: READY! Place finger down now."
-        MessageBox.Show("The hardware is active and listening. Please place your finger firmly on the scanner sensor now.", "Scanner Status")
+        AxZKFPEngX1.BeginEnroll()
+        Label1.Text = "Scanner Status: READY! Press the same finger " & SameFingerScanPresses & " times."
+    End Sub
+
+    Sub scanfingerprint()
+        ArmEnrollmentCycle()
+    End Sub
+
+    Private Function InitializeOrRestartScanner() As Boolean
+        ReleaseScanner()
+
+        AxZKFPEngX1 = New ZKFPEngXControl.ZKFPEngX()
+        AxZKFPEngX1.SensorIndex = 0
+
+        If AxZKFPEngX1.InitEngine() = 0 Then
+            isEngineReady = True
+            Return True
+        End If
+
+        ReleaseScanner()
+        Return False
+    End Function
+
+    Private Sub ReleaseScanner()
+        Timer1.Stop()
+        isProcessingEnroll = False
+        isEnrollingCycleActive = False
+        Try
+            If AxZKFPEngX1 IsNot Nothing Then
+                If isEngineReady Then
+                    Try
+                        AxZKFPEngX1.EndCapture()
+                    Catch
+                    End Try
+                End If
+                Marshal.ReleaseComObject(AxZKFPEngX1)
+                AxZKFPEngX1 = Nothing
+            End If
+        Catch
+            ' Ignore cleanup errors on exit
+        Finally
+            isEngineReady = False
+            If Not Me.IsDisposed Then
+                RefreshEnrollmentUiState()
+            End If
+        End Try
     End Sub
 
     Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
+        countfingerprint()
+        If countfinger >= MaxSavedFingerprintsPerEmployee Then
+            isEnrollingCycleActive = False
+            SetDoneButtonVisible(True)
+            SetScanButtonEnabled(False)
+            MessageBox.Show("This employee already has 1 saved fingerprint record. Delete the existing record first to enroll a new one.",
+                            "Limit Reached", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            Return
+        End If
 
+        If isEnrollingCycleActive Then
+            MessageBox.Show("Enrollment is already in progress. Press your finger on the scanner or click Cancel.",
+                            "Already Scanning", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            Return
+        End If
+
+        SetScanButtonEnabled(False)
         Try
-            ' 1. Allocate the backend runtime memory context instance
-            AxZKFPEngX1 = New ZKFPEngXControl.ZKFPEngX()
-
-            ' 2. Establish connection properties BEFORE initiating engine cycles
-            AxZKFPEngX1.SensorIndex = 0 ' Targets the first physical SLK20R device channel
-
-            ' 3. Boot up the hardware engine core
-            If AxZKFPEngX1.InitEngine() = 0 Then
-
-                ' ⚡ CRUCIAL: Instruct the library to pass native image streams during event loops 
-                AxZKFPEngX1.IsRegister = True
-
-                ' Activate active background capture loops
-                AxZKFPEngX1.BeginCapture()
+            If InitializeOrRestartScanner() Then
                 Me.Text = "Scanner Status: CONNECTED & LISTENING..."
+                ArmEnrollmentCycle()
+                MessageBox.Show("Scanner is active. Press the SAME finger " & SameFingerScanPresses & " times until enrollment completes.",
+                                "Scanner Status", MessageBoxButtons.OK, MessageBoxIcon.Information)
             Else
-                MessageBox.Show("Failed to establish hardware engine hooks. Verify device is plugged in.", "Hardware Link Error")
+                isEnrollingCycleActive = False
+                SetScanButtonEnabled(True)
+                MessageBox.Show("Failed to initialize hardware engine. Verify the scanner is plugged in.",
+                                "Hardware Link Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
             End If
-
         Catch ex As Exception
-            MessageBox.Show("ActiveX Dynamic Allocation Error: " & ex.Message, "Runtime Link Failure")
+            isEnrollingCycleActive = False
+            SetScanButtonEnabled(True)
+            MessageBox.Show("ActiveX Allocation Error: " & ex.Message, "Runtime Link Failure", MessageBoxButtons.OK, MessageBoxIcon.Error)
         End Try
-        scanfingerprint()
-    End Sub
-
-    Private Sub ResetFormLayout()
-
-        PictureBox1.Image = Nothing
-
     End Sub
 
     Private Sub Timer1_Tick(sender As Object, e As EventArgs) Handles Timer1.Tick
-        If Label2.Text = 0 Then
-            Timer1.Stop()
-            If countfinger >= 3 Then
-                MsgBox("Failed to save finger print, reached the maximum record/s")
-            Else
-                savefingerprint(recnumber, Staff_add.Txt_EmpID.Text)
-                MsgBox("Finger Print Save Sucess")
-                PictureBox1.Image = Nothing
+        Dim currentCount As Integer = 0
+        If Integer.TryParse(Label2.Text, currentCount) Then
+            If currentCount <= 0 Then
+                Timer1.Stop()
+
+                If String.IsNullOrWhiteSpace(strTemplate) Then
+                    MessageBox.Show("No valid fingerprint template was captured.", "Save Cancelled", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                    ArmEnrollmentCycle()
+                    Return
+                End If
+
+                countfingerprint()
+                If countfinger >= MaxSavedFingerprintsPerEmployee Then
+                    isEnrollingCycleActive = False
+                    SetDoneButtonVisible(True)
+                    SetScanButtonEnabled(False)
+                    MessageBox.Show("Failed to save fingerprint: maximum of 1 saved fingerprint record reached for this employee.",
+                                    "Limit Reached", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                    Return
+                End If
+
+                savefingerprint(recnumber, Staff_add.Txt_EmpID.Text.Trim())
+                MessageBox.Show("Fingerprint saved successfully.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information)
+
                 CreateNewAutoNumber()
                 AutoNumber()
+                countfingerprint()
                 Staff_add.readfingerprint()
+
+                isEnrollingCycleActive = False
+                SetDoneButtonVisible(True)
+                SetScanButtonEnabled(False)
+                Label1.Text = "Scanner Status: Enrollment complete (1/1 saved). Click Done."
+            Else
+                Label2.Text = (currentCount - 1).ToString()
             End If
         Else
-                Label2.Text = Label2.Text - 1
+            Timer1.Stop()
         End If
     End Sub
 
-    Sub savefingerprint(ByVal recno As String, empid As String)
-
-        query = "Insert Into FingerPirnt_tbl (RecNo, Staff_id, FPrint) values (@RecNo, @Staff_id, @FPrint)"
-        cmd = New SqlCommand(query, sqlconn)
-        With cmd
-            .Parameters.AddWithValue("@RecNo", recno)
-            .Parameters.AddWithValue("@Staff_id", empid)
-            .Parameters.AddWithValue("@FPrint", strTemplate)
-        End With
-        cmd.ExecuteNonQuery()
-        cmd.Dispose()
-
+    Sub savefingerprint(ByVal recno As String, ByVal empid As String)
+        Dim insertSql As String = "INSERT INTO dbo.FingerPirnt_tbl (RecNo, Staff_id, FPrint) VALUES (@RecNo, @Staff_id, @FPrint)"
+        Using cmdSave As SqlCommand = CreateCommand(insertSql, CommandType.Text)
+            cmdSave.Parameters.Add("@RecNo", SqlDbType.VarChar, 50).Value = recno
+            cmdSave.Parameters.Add("@Staff_id", SqlDbType.VarChar, 50).Value = empid
+            cmdSave.Parameters.Add("@FPrint", SqlDbType.VarChar, -1).Value = strTemplate
+            cmdSave.ExecuteNonQuery()
+        End Using
     End Sub
 
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
         Me.Close()
+    End Sub
+
+    Private Sub FingerprintScan_FormClosing(sender As Object, e As FormClosingEventArgs) Handles MyBase.FormClosing
+        ReleaseScanner()
     End Sub
 End Class

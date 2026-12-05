@@ -30,22 +30,20 @@ Partial Class Dashboard
         Me.Timer2 = New System.Windows.Forms.Timer(Me.components)
         Me.Time = New System.Windows.Forms.Label()
         Me.Daymain = New System.Windows.Forms.Label()
-        Me.Button1 = New System.Windows.Forms.Button()
         Me.Button2 = New System.Windows.Forms.Button()
         Me.Button3 = New System.Windows.Forms.Button()
         Me.Button4 = New System.Windows.Forms.Button()
         Me.Button5 = New System.Windows.Forms.Button()
         Me.Button6 = New System.Windows.Forms.Button()
         Me.Panel1 = New System.Windows.Forms.Panel()
+        Me.FlowLayoutPanel1 = New System.Windows.Forms.FlowLayoutPanel()
         Me.Button8 = New System.Windows.Forms.Button()
         Me.Button7 = New System.Windows.Forms.Button()
-        Me.PictureBox4 = New System.Windows.Forms.PictureBox()
         Me.PictureBox3 = New System.Windows.Forms.PictureBox()
         Me.PictureBox1 = New System.Windows.Forms.PictureBox()
         Me.PictureBox2 = New System.Windows.Forms.PictureBox()
-        Me.FlowLayoutPanel1 = New System.Windows.Forms.FlowLayoutPanel()
+        Me.Button1 = New System.Windows.Forms.Button()
         Me.Panel1.SuspendLayout()
-        CType(Me.PictureBox4, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.PictureBox3, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.PictureBox1, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.PictureBox2, System.ComponentModel.ISupportInitialize).BeginInit()
@@ -121,25 +119,14 @@ Partial Class Dashboard
         Me.Daymain.TabIndex = 5
         Me.Daymain.Text = "Day"
         '
-        'Button1
-        '
-        Me.Button1.BackColor = System.Drawing.Color.FromArgb(CType(CType(80, Byte), Integer), CType(CType(255, Byte), Integer), CType(CType(255, Byte), Integer), CType(CType(255, Byte), Integer))
-        Me.Button1.BackgroundImageLayout = System.Windows.Forms.ImageLayout.None
-        Me.Button1.Location = New System.Drawing.Point(16, 499)
-        Me.Button1.Name = "Button1"
-        Me.Button1.Size = New System.Drawing.Size(242, 43)
-        Me.Button1.TabIndex = 7
-        Me.Button1.Text = "Start"
-        Me.Button1.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
-        Me.Button1.UseVisualStyleBackColor = False
-        '
         'Button2
         '
+        Me.Button2.AccessibleRole = System.Windows.Forms.AccessibleRole.None
         Me.Button2.BackgroundImageLayout = System.Windows.Forms.ImageLayout.None
         Me.Button2.Location = New System.Drawing.Point(16, 401)
         Me.Button2.Name = "Button2"
         Me.Button2.Size = New System.Drawing.Size(242, 43)
-        Me.Button2.TabIndex = 8
+        Me.Button2.TabIndex = 4
         Me.Button2.Text = "Service Management"
         Me.Button2.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.Button2.UseVisualStyleBackColor = True
@@ -150,7 +137,7 @@ Partial Class Dashboard
         Me.Button3.Location = New System.Drawing.Point(16, 303)
         Me.Button3.Name = "Button3"
         Me.Button3.Size = New System.Drawing.Size(242, 43)
-        Me.Button3.TabIndex = 9
+        Me.Button3.TabIndex = 2
         Me.Button3.Text = "Staff Logs"
         Me.Button3.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.Button3.UseVisualStyleBackColor = True
@@ -161,7 +148,7 @@ Partial Class Dashboard
         Me.Button4.Location = New System.Drawing.Point(16, 352)
         Me.Button4.Name = "Button4"
         Me.Button4.Size = New System.Drawing.Size(242, 43)
-        Me.Button4.TabIndex = 10
+        Me.Button4.TabIndex = 3
         Me.Button4.Text = "Customer Management"
         Me.Button4.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.Button4.UseVisualStyleBackColor = True
@@ -172,7 +159,7 @@ Partial Class Dashboard
         Me.Button5.Location = New System.Drawing.Point(16, 450)
         Me.Button5.Name = "Button5"
         Me.Button5.Size = New System.Drawing.Size(242, 43)
-        Me.Button5.TabIndex = 11
+        Me.Button5.TabIndex = 5
         Me.Button5.Text = "Generate Transaction Report"
         Me.Button5.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.Button5.UseVisualStyleBackColor = True
@@ -180,10 +167,10 @@ Partial Class Dashboard
         'Button6
         '
         Me.Button6.BackgroundImageLayout = System.Windows.Forms.ImageLayout.None
-        Me.Button6.Location = New System.Drawing.Point(16, 545)
+        Me.Button6.Location = New System.Drawing.Point(16, 499)
         Me.Button6.Name = "Button6"
         Me.Button6.Size = New System.Drawing.Size(242, 43)
-        Me.Button6.TabIndex = 14
+        Me.Button6.TabIndex = 6
         Me.Button6.Text = "Log out"
         Me.Button6.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.Button6.UseVisualStyleBackColor = True
@@ -192,6 +179,7 @@ Partial Class Dashboard
         '
         Me.Panel1.BackColor = System.Drawing.Color.FromArgb(CType(CType(120, Byte), Integer), CType(CType(180, Byte), Integer), CType(CType(235, Byte), Integer))
         Me.Panel1.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Zoom
+        Me.Panel1.Controls.Add(Me.Button1)
         Me.Panel1.Controls.Add(Me.FlowLayoutPanel1)
         Me.Panel1.Controls.Add(Me.Button8)
         Me.Panel1.Location = New System.Drawing.Point(274, 7)
@@ -199,13 +187,22 @@ Partial Class Dashboard
         Me.Panel1.Size = New System.Drawing.Size(1642, 1068)
         Me.Panel1.TabIndex = 12
         '
+        'FlowLayoutPanel1
+        '
+        Me.FlowLayoutPanel1.BackColor = System.Drawing.SystemColors.HotTrack
+        Me.FlowLayoutPanel1.FlowDirection = System.Windows.Forms.FlowDirection.TopDown
+        Me.FlowLayoutPanel1.Location = New System.Drawing.Point(12, 91)
+        Me.FlowLayoutPanel1.Name = "FlowLayoutPanel1"
+        Me.FlowLayoutPanel1.Size = New System.Drawing.Size(1100, 964)
+        Me.FlowLayoutPanel1.TabIndex = 1
+        '
         'Button8
         '
         Me.Button8.Location = New System.Drawing.Point(12, 5)
         Me.Button8.Name = "Button8"
-        Me.Button8.Size = New System.Drawing.Size(263, 38)
+        Me.Button8.Size = New System.Drawing.Size(548, 80)
         Me.Button8.TabIndex = 0
-        Me.Button8.Text = "New Transaction"
+        Me.Button8.Text = "Scan QR"
         Me.Button8.UseVisualStyleBackColor = True
         '
         'Button7
@@ -214,18 +211,10 @@ Partial Class Dashboard
         Me.Button7.Location = New System.Drawing.Point(16, 254)
         Me.Button7.Name = "Button7"
         Me.Button7.Size = New System.Drawing.Size(242, 43)
-        Me.Button7.TabIndex = 16
+        Me.Button7.TabIndex = 1
         Me.Button7.Text = "Staff Management"
         Me.Button7.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.Button7.UseVisualStyleBackColor = True
-        '
-        'PictureBox4
-        '
-        Me.PictureBox4.Location = New System.Drawing.Point(89, 609)
-        Me.PictureBox4.Name = "PictureBox4"
-        Me.PictureBox4.Size = New System.Drawing.Size(57, 53)
-        Me.PictureBox4.TabIndex = 15
-        Me.PictureBox4.TabStop = False
         '
         'PictureBox3
         '
@@ -261,14 +250,14 @@ Partial Class Dashboard
         Me.PictureBox2.TabIndex = 0
         Me.PictureBox2.TabStop = False
         '
-        'FlowLayoutPanel1
+        'Button1
         '
-        Me.FlowLayoutPanel1.BackColor = System.Drawing.SystemColors.HotTrack
-        Me.FlowLayoutPanel1.FlowDirection = System.Windows.Forms.FlowDirection.TopDown
-        Me.FlowLayoutPanel1.Location = New System.Drawing.Point(12, 49)
-        Me.FlowLayoutPanel1.Name = "FlowLayoutPanel1"
-        Me.FlowLayoutPanel1.Size = New System.Drawing.Size(469, 517)
-        Me.FlowLayoutPanel1.TabIndex = 1
+        Me.Button1.Location = New System.Drawing.Point(566, 5)
+        Me.Button1.Name = "Button1"
+        Me.Button1.Size = New System.Drawing.Size(545, 80)
+        Me.Button1.TabIndex = 2
+        Me.Button1.Text = "Generate QR"
+        Me.Button1.UseVisualStyleBackColor = True
         '
         'Dashboard
         '
@@ -277,13 +266,11 @@ Partial Class Dashboard
         Me.BackColor = System.Drawing.Color.White
         Me.ClientSize = New System.Drawing.Size(1920, 1080)
         Me.Controls.Add(Me.Button7)
-        Me.Controls.Add(Me.PictureBox4)
         Me.Controls.Add(Me.Button6)
         Me.Controls.Add(Me.Button5)
         Me.Controls.Add(Me.Button4)
         Me.Controls.Add(Me.Button3)
         Me.Controls.Add(Me.Button2)
-        Me.Controls.Add(Me.Button1)
         Me.Controls.Add(Me.Panel1)
         Me.Controls.Add(Me.Daymain)
         Me.Controls.Add(Me.Time)
@@ -298,7 +285,6 @@ Partial Class Dashboard
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen
         Me.Text = "vvv"
         Me.Panel1.ResumeLayout(False)
-        CType(Me.PictureBox4, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.PictureBox3, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.PictureBox1, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.PictureBox2, System.ComponentModel.ISupportInitialize).EndInit()
@@ -315,7 +301,6 @@ Partial Class Dashboard
     Friend WithEvents Time As Label
     Friend WithEvents Daymain As Label
     Friend WithEvents PictureBox1 As PictureBox
-    Friend WithEvents Button1 As Button
     Friend WithEvents Button2 As Button
     Friend WithEvents Button3 As Button
     Friend WithEvents Button4 As Button
@@ -324,8 +309,8 @@ Partial Class Dashboard
     Friend WithEvents PictureBox2 As PictureBox
     Friend WithEvents PictureBox3 As PictureBox
     Friend WithEvents Button6 As Button
-    Friend WithEvents PictureBox4 As PictureBox
     Friend WithEvents Button7 As Button
     Friend WithEvents Button8 As Button
     Friend WithEvents FlowLayoutPanel1 As FlowLayoutPanel
+    Friend WithEvents Button1 As Button
 End Class

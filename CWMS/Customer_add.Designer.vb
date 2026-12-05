@@ -85,7 +85,7 @@ Partial Class Customer_add
         Me.TextBox2.Location = New System.Drawing.Point(12, 49)
         Me.TextBox2.Name = "TextBox2"
         Me.TextBox2.Size = New System.Drawing.Size(183, 20)
-        Me.TextBox2.TabIndex = 4
+        Me.TextBox2.TabIndex = 1
         '
         'Label2
         '
@@ -101,7 +101,7 @@ Partial Class Customer_add
         Me.TextBox3.Location = New System.Drawing.Point(219, 49)
         Me.TextBox3.Name = "TextBox3"
         Me.TextBox3.Size = New System.Drawing.Size(183, 20)
-        Me.TextBox3.TabIndex = 6
+        Me.TextBox3.TabIndex = 2
         '
         'Label3
         '
@@ -117,7 +117,7 @@ Partial Class Customer_add
         Me.TextBox4.Location = New System.Drawing.Point(12, 88)
         Me.TextBox4.Name = "TextBox4"
         Me.TextBox4.Size = New System.Drawing.Size(212, 20)
-        Me.TextBox4.TabIndex = 8
+        Me.TextBox4.TabIndex = 3
         '
         'Label4
         '
@@ -142,7 +142,7 @@ Partial Class Customer_add
         Me.TextBox5.Location = New System.Drawing.Point(243, 88)
         Me.TextBox5.Name = "TextBox5"
         Me.TextBox5.Size = New System.Drawing.Size(159, 20)
-        Me.TextBox5.TabIndex = 8
+        Me.TextBox5.TabIndex = 4
         '
         'GroupBox1
         '
@@ -187,14 +187,14 @@ Partial Class Customer_add
         Me.TextBox9.Location = New System.Drawing.Point(231, 121)
         Me.TextBox9.Name = "TextBox9"
         Me.TextBox9.Size = New System.Drawing.Size(197, 20)
-        Me.TextBox9.TabIndex = 10
+        Me.TextBox9.TabIndex = 11
         '
         'TextBox8
         '
         Me.TextBox8.Location = New System.Drawing.Point(15, 121)
         Me.TextBox8.Name = "TextBox8"
         Me.TextBox8.Size = New System.Drawing.Size(197, 20)
-        Me.TextBox8.TabIndex = 10
+        Me.TextBox8.TabIndex = 8
         '
         'Label10
         '
@@ -218,6 +218,7 @@ Partial Class Customer_add
         '
         Me.ComboBox2.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
         Me.ComboBox2.FormattingEnabled = True
+        Me.ComboBox2.ItemHeight = 13
         Me.ComboBox2.Location = New System.Drawing.Point(231, 81)
         Me.ComboBox2.Name = "ComboBox2"
         Me.ComboBox2.Size = New System.Drawing.Size(197, 21)
@@ -246,7 +247,7 @@ Partial Class Customer_add
         Me.TextBox7.Location = New System.Drawing.Point(231, 42)
         Me.TextBox7.Name = "TextBox7"
         Me.TextBox7.Size = New System.Drawing.Size(197, 20)
-        Me.TextBox7.TabIndex = 11
+        Me.TextBox7.TabIndex = 9
         '
         'TextBox6
         '
@@ -273,7 +274,7 @@ Partial Class Customer_add
         Me.ComboBox1.Location = New System.Drawing.Point(15, 81)
         Me.ComboBox1.Name = "ComboBox1"
         Me.ComboBox1.Size = New System.Drawing.Size(197, 21)
-        Me.ComboBox1.TabIndex = 0
+        Me.ComboBox1.TabIndex = 7
         '
         'DataGridView1
         '
@@ -345,7 +346,7 @@ Partial Class Customer_add
         Me.Panel1.Location = New System.Drawing.Point(12, 209)
         Me.Panel1.Name = "Panel1"
         Me.Panel1.Size = New System.Drawing.Size(550, 43)
-        Me.Panel1.TabIndex = 16
+        Me.Panel1.TabIndex = 6
         '
         'Button1
         '
@@ -375,7 +376,7 @@ Partial Class Customer_add
         Me.TextBox10.MaxLength = 11
         Me.TextBox10.Name = "TextBox10"
         Me.TextBox10.Size = New System.Drawing.Size(183, 20)
-        Me.TextBox10.TabIndex = 19
+        Me.TextBox10.TabIndex = 5
         '
         'Customer_add
         '
@@ -401,6 +402,7 @@ Partial Class Customer_add
         Me.Controls.Add(Me.Label1)
         Me.Controls.Add(Me.PictureBox1)
         Me.Name = "Customer_add"
+        Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen
         Me.Text = "Customer_add"
         Me.GroupBox1.ResumeLayout(False)
         Me.GroupBox1.PerformLayout()

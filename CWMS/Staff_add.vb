@@ -1,68 +1,292 @@
 ﻿Imports System.Data.SqlClient
-Imports System.Data.Sql
 Imports System.IO
+
 Public Class Staff_add
+    Private isEditMode As Boolean = False
+    Private isFormattingText As Boolean = False
+
+    Private Const MinFirstNameLength As Integer = 2
+    Private Const MinMiddleNameLength As Integer = 1
+    Private Const MinLastNameLength As Integer = 2
+    Private Const MinAddressLength As Integer = 8
+    Private Const MinExtensionLength As Integer = 2
+
+    Private Function CapitalizeWords(ByVal input As String) As String
+        If String.IsNullOrEmpty(input) Then Return input
+
+        Dim result As New System.Text.StringBuilder(input.Length)
+        Dim capitalizeNext As Boolean = True
+
+        For Each ch As Char In input
+            If Char.IsLetter(ch) Then
+                If capitalizeNext Then
+                    result.Append(Char.ToUpper(ch))
+                    capitalizeNext = False
+                Else
+                    result.Append(ch)
+                End If
+            Else
+                result.Append(ch)
+                If ch = " "c OrElse ch = "-"c OrElse ch = "/"c OrElse ch = "."c Then
+                    capitalizeNext = True
+                End If
+            End If
+        Next
+
+        Return result.ToString()
+    End Function
+
+    Private Function IsAllowedCharForField(ByVal ch As Char, ByVal mode As String) As Boolean
+        If Char.IsControl(ch) Then Return True
+
+        Select Case mode
+            Case "Name"
+                Return Char.IsLetter(ch) OrElse ch = " "c OrElse ch = "-"c OrElse ch = "'"c
+            Case "LastName"
+                Return Char.IsLetter(ch) OrElse ch = " "c OrElse ch = "-"c OrElse ch = "'"c OrElse ch = "."c
+            Case "Extension"
+                Return Char.IsLetter(ch) OrElse ch = "."c
+            Case "Address"
+                Return Char.IsLetterOrDigit(ch) OrElse ch = " "c OrElse ch = "#"c OrElse ch = "."c OrElse ch = "-"c OrElse ch = "/"c OrElse ch = ","c
+            Case Else
+                Return True
+        End Select
+    End Function
+
+    Private Sub HandleRestrictedKeyPress(ByVal e As KeyPressEventArgs, ByVal mode As String)
+        If Not IsAllowedCharForField(e.KeyChar, mode) Then
+            e.Handled = True
+        End If
+    End Sub
+
+    Private Sub SanitizeAndFormatTextBox(ByVal tb As TextBox, ByVal mode As String, ByVal capitalizeFirstLetters As Boolean)
+        If isFormattingText OrElse tb Is Nothing Then Return
+
+        Dim original As String = tb.Text
+        Dim filtered As New System.Text.StringBuilder(original.Length)
+
+        For Each ch As Char In original
+            If IsAllowedCharForField(ch, mode) Then
+                filtered.Append(ch)
+            End If
+        Next
+
+        Dim cleaned As String = filtered.ToString()
+        If capitalizeFirstLetters Then
+            cleaned = CapitalizeWords(cleaned)
+        End If
+
+        If cleaned <> original Then
+            isFormattingText = True
+            Try
+                Dim selStart As Integer = tb.SelectionStart
+                tb.Text = cleaned
+                tb.SelectionStart = Math.Max(0, Math.Min(selStart, tb.Text.Length))
+            Finally
+                isFormattingText = False
+            End Try
+        End If
+    End Sub
+
+    Private Sub txt_fname_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txt_fname.KeyPress
+        HandleRestrictedKeyPress(e, "Name")
+    End Sub
+
+    Private Sub txt_fname_TextChanged(sender As Object, e As EventArgs) Handles txt_fname.TextChanged
+        SanitizeAndFormatTextBox(txt_fname, "Name", True)
+    End Sub
+
+    Private Sub txt_mname_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txt_mname.KeyPress
+        HandleRestrictedKeyPress(e, "Name")
+    End Sub
+
+    Private Sub txt_mname_TextChanged(sender As Object, e As EventArgs) Handles txt_mname.TextChanged
+        SanitizeAndFormatTextBox(txt_mname, "Name", True)
+    End Sub
+
+    Private Sub txt_lname_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txt_lname.KeyPress
+        HandleRestrictedKeyPress(e, "LastName")
+    End Sub
+
+    Private Sub txt_lname_TextChanged(sender As Object, e As EventArgs) Handles txt_lname.TextChanged
+        SanitizeAndFormatTextBox(txt_lname, "LastName", True)
+    End Sub
+
+    Private Sub txt_ext_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txt_ext.KeyPress
+        HandleRestrictedKeyPress(e, "Extension")
+    End Sub
+
+    Private Sub txt_ext_TextChanged(sender As Object, e As EventArgs) Handles txt_ext.TextChanged
+        SanitizeAndFormatTextBox(txt_ext, "Extension", True)
+    End Sub
+
+    Private Sub txt_address_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txt_address.KeyPress
+        HandleRestrictedKeyPress(e, "Address")
+    End Sub
+
+    Private Sub txt_address_TextChanged(sender As Object, e As EventArgs) Handles txt_address.TextChanged
+        SanitizeAndFormatTextBox(txt_address, "Address", True)
+    End Sub
+
+    Private Function IsValidAddress(ByVal rawAddress As String, ByRef errorMessage As String) As Boolean
+        Dim address As String = System.Text.RegularExpressions.Regex.Replace(rawAddress.Trim(), "\s+", " ")
+
+        If address.Length < MinAddressLength Then
+            errorMessage = $"Address must be at least {MinAddressLength} characters."
+            Return False
+        End If
+
+        If Not System.Text.RegularExpressions.Regex.IsMatch(address, "^[A-Za-z0-9\s\#\.\-\/,]+$") Then
+            errorMessage = "Address contains invalid symbols. Use only letters, numbers, spaces, #, ., -, /, or commas."
+            Return False
+        End If
+
+        Dim letterCount As Integer = address.Count(Function(c) Char.IsLetter(c))
+        If letterCount < 3 Then
+            errorMessage = "Please enter a valid street, barangay, or city name."
+            Return False
+        End If
+
+        Dim words() As String = address.Split(New Char() {" "c, ","c}, StringSplitOptions.RemoveEmptyEntries)
+        If words.Length < 2 Then
+            errorMessage = "Please enter a complete address (e.g., Street/Barangay and City)."
+            Return False
+        End If
+
+        If System.Text.RegularExpressions.Regex.IsMatch(address, "(.)\1{3,}", System.Text.RegularExpressions.RegexOptions.IgnoreCase) Then
+            errorMessage = "Address appears invalid due to repeated characters."
+            Return False
+        End If
+
+        Dim lowerAddr As String = address.ToLowerInvariant()
+        Dim blockedTerms() As String = {"asdf", "qwer", "zxcv", "test", "none", "n/a", "sample", "address"}
+        For Each term As String In blockedTerms
+            If lowerAddr = term OrElse lowerAddr.StartsWith(term & " ") Then
+                errorMessage = "Please enter a real residential address."
+                Return False
+            End If
+        Next
+
+        Return True
+    End Function
+
     Private Sub Staff_add_Load(sender As Object, e As EventArgs) Handles MyBase.Load
-        Connect()
+        EnsureConnectionOpen()
+        load_status()
         cb_position.SelectedIndex = 0
         cb_status.SelectedIndex = 0
-        load_status()
         'AutoNumber()
         dtp_datestart.MaxDate = DateTime.Now
         readfingerprint()
     End Sub
+
+    Private Sub EnsureConnectionOpen()
+        If sqlconn.State = ConnectionState.Closed Then
+            sqlconn.Open()
+        End If
+    End Sub
+
+    Private Function CreateCommand(ByVal sqlText As String, ByVal cmdType As CommandType) As SqlCommand
+        EnsureConnectionOpen()
+        Dim cmd As New SqlCommand(sqlText, sqlconn)
+        cmd.CommandType = cmdType
+        cmd.CommandTimeout = 60
+        Return cmd
+    End Function
+
+    Private Function ValidateEmployeeInputs() As Boolean
+        SanitizeAndFormatTextBox(txt_fname, "Name", True)
+        SanitizeAndFormatTextBox(txt_mname, "Name", True)
+        SanitizeAndFormatTextBox(txt_lname, "LastName", True)
+        SanitizeAndFormatTextBox(txt_ext, "Extension", True)
+        txt_address.Text = System.Text.RegularExpressions.Regex.Replace(CapitalizeWords(txt_address.Text.Trim()), "\s+", " ")
+        SanitizeAndFormatTextBox(txt_address, "Address", True)
+
+        Dim fname As String = txt_fname.Text.Trim()
+        Dim mname As String = txt_mname.Text.Trim()
+        Dim lname As String = txt_lname.Text.Trim()
+        Dim ext As String = txt_ext.Text.Trim()
+        Dim address As String = txt_address.Text.Trim()
+
+        If String.IsNullOrWhiteSpace(fname) OrElse
+           String.IsNullOrWhiteSpace(mname) OrElse
+           String.IsNullOrWhiteSpace(lname) OrElse
+           String.IsNullOrWhiteSpace(address) Then
+            MsgBox("Please fill in all required fields.", MsgBoxStyle.Exclamation, "Missing Information")
+            Return False
+        End If
+
+        If fname.Length < MinFirstNameLength Then
+            MsgBox($"First Name must be at least {MinFirstNameLength} characters.", MsgBoxStyle.Exclamation, "Invalid Input")
+            txt_fname.Focus()
+            Return False
+        End If
+
+        If mname.Length < MinMiddleNameLength Then
+            MsgBox($"Middle Name must be at least {MinMiddleNameLength} character.", MsgBoxStyle.Exclamation, "Invalid Input")
+            txt_mname.Focus()
+            Return False
+        End If
+
+        If lname.Length < MinLastNameLength Then
+            MsgBox($"Last Name must be at least {MinLastNameLength} characters.", MsgBoxStyle.Exclamation, "Invalid Input")
+            txt_lname.Focus()
+            Return False
+        End If
+
+        If ext.Length > 0 AndAlso ext.Length < MinExtensionLength Then
+            MsgBox($"Ext. must be at least {MinExtensionLength} characters if provided.", MsgBoxStyle.Exclamation, "Invalid Input")
+            txt_ext.Focus()
+            Return False
+        End If
+
+        Dim addrError As String = ""
+        If Not IsValidAddress(address, addrError) Then
+            MsgBox(addrError, MsgBoxStyle.Exclamation, "Invalid Address")
+            txt_address.Focus()
+            Return False
+        End If
+
+        If pb_empimage.Image Is Nothing Then
+            MsgBox("Please select an employee image.", MsgBoxStyle.Exclamation, "Missing Image")
+            Return False
+        End If
+
+        Return True
+    End Function
+
     Sub CreateNewAutoNumber()
         Try
-            Dim cmd As New SqlCommand
-            With cmd
-                .Connection = sqlconn
-                .CommandText = "SP_AutoNumber"
-                .CommandType = CommandType.StoredProcedure
-                .Parameters.AddWithValue("@pfx", "EMP")
-            End With
-            cmd.ExecuteScalar()
-            cmd.Dispose()
+            Using cmd As SqlCommand = CreateCommand("SP_AutoNumber", CommandType.StoredProcedure)
+                cmd.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "EMP"
+                cmd.ExecuteScalar()
+            End Using
         Catch ex As Exception
             MsgBox(ex.Message)
         End Try
     End Sub
 
     Sub AutoNumber()
-        Dim number As String
-        str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx"
-        cmd = New SqlClient.SqlCommand(str, sqlconn)
-        With cmd
-            .Parameters.AddWithValue("@pfx", "EMP")
-            If IsDBNull(cmd.ExecuteScalar) Then
+        Dim sql As String = "SELECT MAX(NewNumber) FROM Autonumber WITH (NOLOCK) WHERE pfx = @pfx"
+
+        Using cmd As SqlCommand = CreateCommand(sql, CommandType.Text)
+            cmd.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "EMP"
+            Dim result As Object = cmd.ExecuteScalar()
+
+            If result Is Nothing OrElse IsDBNull(result) Then
                 CreateNewAutoNumber()
-                Dim number1 As String
-                str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx"
-                cmd = New SqlClient.SqlCommand(str, sqlconn)
-                With cmd
-                    .Parameters.AddWithValue("@pfx  ", "EMP")
-                    number1 = Convert.ToString(cmd.ExecuteScalar)
-                    Txt_EmpID.Text = number1
-                End With
-                cmd.ExecuteNonQuery()
-                cmd.Dispose()
+                Using cmdRetry As SqlCommand = CreateCommand(sql, CommandType.Text)
+                    cmdRetry.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "EMP"
+                    Dim retryResult As Object = cmdRetry.ExecuteScalar()
+                    Txt_EmpID.Text = If(retryResult IsNot Nothing AndAlso Not IsDBNull(retryResult), retryResult.ToString(), "")
+                End Using
             Else
-                number = Convert.ToString(cmd.ExecuteScalar)
-                Txt_EmpID.Text = number
+                Txt_EmpID.Text = result.ToString()
             End If
-        End With
-        cmd.ExecuteNonQuery()
-        cmd.Dispose()
-    End Sub
-
-
-
-
-    Private Sub cb_status_SelectedIndexChanged(sender As Object, e As EventArgs)
-
+        End Using
     End Sub
 
     Sub load_status()
-
         cb_status.Items.Clear()
         With cb_status
             .Items.Add("Active")
@@ -73,275 +297,261 @@ Public Class Staff_add
 
     Sub readfingerprint()
         DataGridView1.Rows.Clear()
-        str = "Select * from FingerPirnt_tbl where Staff_id = '" & Txt_EmpID.Text & "'"
-        cmd = New SqlCommand(str, sqlconn)
-        dr = cmd.ExecuteReader
-        While dr.Read
-            DataGridView1.Rows.Add(dr("RecNo"), "Delete")
-        End While
-        dr.Close()
-        cmd.Dispose()
+        Dim sql As String = "SELECT RecNo FROM dbo.FingerPirnt_tbl WITH (NOLOCK) WHERE Staff_id = @Staff_id"
+        Using cmd As SqlCommand = CreateCommand(sql, CommandType.Text)
+            cmd.Parameters.Add("@Staff_id", SqlDbType.VarChar, 50).Value = Txt_EmpID.Text.Trim()
+            Using dr As SqlDataReader = cmd.ExecuteReader()
+                While dr.Read()
+                    DataGridView1.Rows.Add(dr("RecNo"), "Delete")
+                End While
+            End Using
+        End Using
     End Sub
-    Sub clearall()
 
-        txt_fname.Clear()
-        txt_mname.Clear()
-        txt_lname.Clear()
-        txt_ext.Clear()
-        txt_address.Clear()
+    Private Sub DeleteFingerprintsForCurrentStaff()
+        Dim empId As String = Txt_EmpID.Text.Trim()
+        If String.IsNullOrWhiteSpace(empId) Then Return
+
+        Dim sql As String = "DELETE FROM dbo.FingerPirnt_tbl WHERE Staff_id = @Staff_id"
+        Using cmd As SqlCommand = CreateCommand(sql, CommandType.Text)
+            cmd.Parameters.Add("@Staff_id", SqlDbType.VarChar, 50).Value = empId
+            cmd.ExecuteNonQuery()
+        End Using
+        DataGridView1.Rows.Clear()
+    End Sub
+
+    Sub clearall()
+        isFormattingText = True
+        Try
+            txt_fname.Clear()
+            txt_mname.Clear()
+            txt_lname.Clear()
+            txt_ext.Clear()
+            txt_address.Clear()
+        Finally
+            isFormattingText = False
+        End Try
+
         cb_position.SelectedIndex = 0
         cb_status.SelectedIndex = 0
-        pb_empimage.Image = Nothing
-
+        If pb_empimage.Image IsNot Nothing Then
+            pb_empimage.Image.Dispose()
+            pb_empimage.Image = Nothing
+        End If
+        DataGridView1.Rows.Clear()
     End Sub
+
     Sub createnewemployee()
-        Dim ms As New MemoryStream
-        pb_empimage.Image.Save(ms, pb_empimage.Image.RawFormat)
+        Using ms As New MemoryStream()
+            pb_empimage.Image.Save(ms, pb_empimage.Image.RawFormat)
 
-        query = "Insert into Staff_Tbl (Staffid,Fname,Mname,Lname,Extension,Address,Position,Status,Date_Start,Emp_image) values
-                (@Staffid,@Fname,@Mname,@Lname,@Extension,@Address,@Position,@Status,@Date_Start,@Emp_image)"
-            cmd = New SqlCommand(query, sqlconn)
-        With cmd
-            .Parameters.AddWithValue("@Staffid", Txt_EmpID.Text)
-            .Parameters.AddWithValue("@Fname", txt_fname.Text)
-            .Parameters.AddWithValue("@Mname", txt_mname.Text)
-            .Parameters.AddWithValue("@Lname", txt_lname.Text)
-            .Parameters.AddWithValue("@Extension", txt_ext.Text)
-            .Parameters.AddWithValue("@Address", txt_address.Text)
-            .Parameters.AddWithValue("@Position", cb_position.Text)
-            .Parameters.AddWithValue("@Status", cb_status.Text)
-            .Parameters.AddWithValue("@Date_Start", dtp_datestart.Value)
-            .Parameters.AddWithValue("@Emp_image", ms.ToArray())
-        End With
-        cmd.ExecuteNonQuery()
-        cmd.Dispose()
-
+            Dim insertSql As String = "INSERT INTO Staff_Tbl (Staffid,Fname,Mname,Lname,Extension,Address,Position,Status,Date_Start,Emp_image) " &
+                                    "VALUES (@Staffid,@Fname,@Mname,@Lname,@Extension,@Address,@Position,@Status,@Date_Start,@Emp_image)"
+            Using cmd As SqlCommand = CreateCommand(insertSql, CommandType.Text)
+                cmd.Parameters.Add("@Staffid", SqlDbType.VarChar, 50).Value = Txt_EmpID.Text.Trim()
+                cmd.Parameters.Add("@Fname", SqlDbType.VarChar, 100).Value = txt_fname.Text.Trim()
+                cmd.Parameters.Add("@Mname", SqlDbType.VarChar, 100).Value = txt_mname.Text.Trim()
+                cmd.Parameters.Add("@Lname", SqlDbType.VarChar, 100).Value = txt_lname.Text.Trim()
+                cmd.Parameters.Add("@Extension", SqlDbType.VarChar, 50).Value = txt_ext.Text.Trim()
+                cmd.Parameters.Add("@Address", SqlDbType.VarChar, 255).Value = txt_address.Text.Trim()
+                cmd.Parameters.Add("@Position", SqlDbType.VarChar, 100).Value = cb_position.Text
+                cmd.Parameters.Add("@Status", SqlDbType.VarChar, 50).Value = cb_status.Text
+                cmd.Parameters.Add("@Date_Start", SqlDbType.Date).Value = dtp_datestart.Value.Date
+                cmd.Parameters.Add("@Emp_image", SqlDbType.VarBinary, -1).Value = ms.ToArray()
+                cmd.ExecuteNonQuery()
+            End Using
+        End Using
     End Sub
 
     Private Sub LinkLabel1_LinkClicked(sender As Object, e As LinkLabelLinkClickedEventArgs) Handles LinkLabel1.LinkClicked
         OpenFileDialog1.FileName = ""
         OpenFileDialog1.Filter = "Image Files(*.jpg; *.jpeg; *.gif; *.bmp)|*.jpg; *.jpeg; *.gif; *.bmp"
-        If OpenFileDialog1.ShowDialog = Windows.Forms.DialogResult.OK Then
+        If OpenFileDialog1.ShowDialog() = Windows.Forms.DialogResult.OK Then
             pb_empimage.Image = Image.FromFile(OpenFileDialog1.FileName)
         End If
-
-
     End Sub
 
     Private Sub cb_status_SelectedIndexChanged_1(sender As Object, e As EventArgs) Handles cb_status.SelectedIndexChanged
-        If cb_status.SelectedIndex = 1 Then
-            dtp_dateend.Enabled = True
-        Else
-            dtp_dateend.Enabled = False
-
-        End If
+        dtp_dateend.Enabled = (cb_status.SelectedIndex = 1)
     End Sub
 
-
-
-
-
     Sub updateEmployee()
-        Dim ms As New MemoryStream
-        pb_empimage.Image.Save(ms, pb_empimage.Image.RawFormat)
+        Using ms As New MemoryStream()
+            pb_empimage.Image.Save(ms, pb_empimage.Image.RawFormat)
 
-
-        If cb_status.SelectedIndex = 0 Then
-            query = "Update Staff_Tbl set Fname= @Fname, Mname = @Mname, Lname = @Lname, Extension = @Extension, Address = @Address, Position = @Position,
-                Status = @Status, Date_Start = @Date_Start, Emp_image = @Emp_image where Staffid = @Staffid"
-            cmd = New SqlCommand(query, sqlconn)
-            With cmd
-                .Parameters.AddWithValue("@Staffid", Txt_EmpID.Text)
-                .Parameters.AddWithValue("@Fname", txt_fname.Text)
-                .Parameters.AddWithValue("@Mname", txt_mname.Text)
-                .Parameters.AddWithValue("@Lname", txt_lname.Text)
-                .Parameters.AddWithValue("@Extension", txt_ext.Text)
-                .Parameters.AddWithValue("@Address", txt_address.Text)
-                .Parameters.AddWithValue("@Position", cb_position.Text)
-                .Parameters.AddWithValue("@Status", cb_status.Text)
-                .Parameters.AddWithValue("@Date_Start", dtp_datestart.Value)
-                .Parameters.AddWithValue("@Emp_image", ms.ToArray())
-            End With
-        ElseIf cb_status.SelectedIndex = 1 Then
-            query = "Update Staff_Tbl set Fname= @Fname, Mname = @Mname, Lname = @Lname, Extension = @Extension, Address = @Address, Position = @Position,
-                Status = @Status, Date_Start = @Date_Start, Date_End = @Date_End, Emp_image = @Emp_image where Staffid = @Staffid"
-            cmd = New SqlCommand(query, sqlconn)
-            With cmd
-                .Parameters.AddWithValue("@Staffid", Txt_EmpID.Text)
-                .Parameters.AddWithValue("@Fname", txt_fname.Text)
-                .Parameters.AddWithValue("@Mname", txt_mname.Text)
-                .Parameters.AddWithValue("@Lname", txt_lname.Text)
-                .Parameters.AddWithValue("@Extension", txt_ext.Text)
-                .Parameters.AddWithValue("@Address", txt_address.Text)
-                .Parameters.AddWithValue("@Position", cb_position.Text)
-                .Parameters.AddWithValue("@Status", cb_status.Text)
-                .Parameters.AddWithValue("@Date_Start", dtp_datestart.Value)
-                .Parameters.AddWithValue("@Date_End", dtp_dateend.Value)
-                .Parameters.AddWithValue("@Emp_image", ms.ToArray())
-            End With
-
-        End If
-
-        cmd.ExecuteNonQuery()
-        cmd.Dispose()
-
+            If cb_status.SelectedIndex = 0 Then
+                Dim updateSql As String = "UPDATE Staff_Tbl SET Fname = @Fname, Mname = @Mname, Lname = @Lname, Extension = @Extension, " &
+                                        "Address = @Address, Position = @Position, Status = @Status, Date_Start = @Date_Start, Emp_image = @Emp_image " &
+                                        "WHERE Staffid = @Staffid"
+                Using cmd As SqlCommand = CreateCommand(updateSql, CommandType.Text)
+                    cmd.Parameters.Add("@Staffid", SqlDbType.VarChar, 50).Value = Txt_EmpID.Text.Trim()
+                    cmd.Parameters.Add("@Fname", SqlDbType.VarChar, 100).Value = txt_fname.Text.Trim()
+                    cmd.Parameters.Add("@Mname", SqlDbType.VarChar, 100).Value = txt_mname.Text.Trim()
+                    cmd.Parameters.Add("@Lname", SqlDbType.VarChar, 100).Value = txt_lname.Text.Trim()
+                    cmd.Parameters.Add("@Extension", SqlDbType.VarChar, 50).Value = txt_ext.Text.Trim()
+                    cmd.Parameters.Add("@Address", SqlDbType.VarChar, 255).Value = txt_address.Text.Trim()
+                    cmd.Parameters.Add("@Position", SqlDbType.VarChar, 100).Value = cb_position.Text
+                    cmd.Parameters.Add("@Status", SqlDbType.VarChar, 50).Value = cb_status.Text
+                    cmd.Parameters.Add("@Date_Start", SqlDbType.Date).Value = dtp_datestart.Value.Date
+                    cmd.Parameters.Add("@Emp_image", SqlDbType.VarBinary, -1).Value = ms.ToArray()
+                    cmd.ExecuteNonQuery()
+                End Using
+            ElseIf cb_status.SelectedIndex = 1 Then
+                Dim updateSql As String = "UPDATE Staff_Tbl SET Fname = @Fname, Mname = @Mname, Lname = @Lname, Extension = @Extension, " &
+                                        "Address = @Address, Position = @Position, Status = @Status, Date_Start = @Date_Start, Date_End = @Date_End, Emp_image = @Emp_image " &
+                                        "WHERE Staffid = @Staffid"
+                Using cmd As SqlCommand = CreateCommand(updateSql, CommandType.Text)
+                    cmd.Parameters.Add("@Staffid", SqlDbType.VarChar, 50).Value = Txt_EmpID.Text.Trim()
+                    cmd.Parameters.Add("@Fname", SqlDbType.VarChar, 100).Value = txt_fname.Text.Trim()
+                    cmd.Parameters.Add("@Mname", SqlDbType.VarChar, 100).Value = txt_mname.Text.Trim()
+                    cmd.Parameters.Add("@Lname", SqlDbType.VarChar, 100).Value = txt_lname.Text.Trim()
+                    cmd.Parameters.Add("@Extension", SqlDbType.VarChar, 50).Value = txt_ext.Text.Trim()
+                    cmd.Parameters.Add("@Address", SqlDbType.VarChar, 255).Value = txt_address.Text.Trim()
+                    cmd.Parameters.Add("@Position", SqlDbType.VarChar, 100).Value = cb_position.Text
+                    cmd.Parameters.Add("@Status", SqlDbType.VarChar, 50).Value = cb_status.Text
+                    cmd.Parameters.Add("@Date_Start", SqlDbType.Date).Value = dtp_datestart.Value.Date
+                    cmd.Parameters.Add("@Date_End", SqlDbType.Date).Value = dtp_dateend.Value.Date
+                    cmd.Parameters.Add("@Emp_image", SqlDbType.VarBinary, -1).Value = ms.ToArray()
+                    cmd.ExecuteNonQuery()
+                End Using
+            End If
+        End Using
     End Sub
 
     Private Sub DataGridView1_CellContentClick(sender As Object, e As DataGridViewCellEventArgs) Handles DataGridView1.CellContentClick
-        If e.ColumnIndex = 1 Then
-
+        If e.RowIndex >= 0 AndAlso e.ColumnIndex = 1 Then
             Dim confirm = MsgBox("Are you sure you want to delete this fingerprint record?", MsgBoxStyle.YesNo, "Confirm Delete")
             If confirm = MsgBoxResult.Yes Then
-                query = "Delete from FingerPirnt_tbl where RecNo = @RecNo"
-                cmd = New SqlCommand(query, sqlconn)
-                With cmd
-                    .Parameters.AddWithValue("@RecNo", DataGridView1.Item(0, e.RowIndex).Value)
-                End With
-                cmd.ExecuteNonQuery()
-                cmd.Dispose()
+                Dim sql As String = "DELETE FROM dbo.FingerPirnt_tbl WHERE RecNo = @RecNo"
+                Using cmd As SqlCommand = CreateCommand(sql, CommandType.Text)
+                    cmd.Parameters.Add("@RecNo", SqlDbType.VarChar, 50).Value = DataGridView1.Item(0, e.RowIndex).Value.ToString()
+                    cmd.ExecuteNonQuery()
+                End Using
                 readfingerprint()
             End If
         End If
     End Sub
 
-
-    'this will add a save button to the form
     Sub addsavebutton()
-
+        isEditMode = False
         Panel1.Controls.Clear()
 
-        Dim btnSave As New Button()
-        btnSave.Text = "Save"
-        btnSave.Name = "btnSave"
-        btnSave.Size = New Size(159, 35)
-        btnSave.Location = New Point(10, 10) ' X=10, Y=10 (Top left of the panel)
-        btnSave.BackColor = Color.RoyalBlue
-        btnSave.ForeColor = Color.White
-        btnSave.FlatStyle = FlatStyle.Flat
-
-
-        ' Link the Save button to its click event
+        Dim btnSave As New Button() With {
+            .Text = "Save",
+            .Name = "btnSave",
+            .Size = New Size(159, 35),
+            .Location = New Point(10, 10),
+            .BackColor = Color.RoyalBlue,
+            .ForeColor = Color.White,
+            .FlatStyle = FlatStyle.Flat
+        }
         AddHandler btnSave.Click, AddressOf BtnSave_Click
 
-        ' 2. Create the Cancel Button
-        Dim btnCancel As New Button()
-        btnCancel.Text = "Cancel"
-        btnCancel.Name = "btnCancel"
-        btnCancel.Size = New Size(159, 35)
-        ' Position it 15 pixels to the right of the Save button
-        btnCancel.Location = New Point(btnSave.Right + 15, 10)
-        btnCancel.BackColor = Color.Crimson
-        btnCancel.ForeColor = Color.White
-        btnCancel.FlatStyle = FlatStyle.Flat
-
-        ' Link the Cancel button to its click event
+        Dim btnCancel As New Button() With {
+            .Text = "Cancel",
+            .Name = "btnCancel",
+            .Size = New Size(159, 35),
+            .Location = New Point(btnSave.Right + 15, 10),
+            .BackColor = Color.Crimson,
+            .ForeColor = Color.White,
+            .FlatStyle = FlatStyle.Flat
+        }
         AddHandler btnCancel.Click, AddressOf BtnCancel_Click
 
-        ' 3. Add both buttons to your Panel (replace "Panel1" with your panel's actual name)
         Panel1.Controls.Add(btnSave)
         Panel1.Controls.Add(btnCancel)
-
     End Sub
 
-
-
     Private Sub BtnSave_Click(sender As Object, e As EventArgs)
+        If Not ValidateEmployeeInputs() Then Return
+
         Dim existingid As Boolean = False
         Dim existingname As Boolean = False
 
-        'check if existing id and name
+        Dim checkSql As String = "SELECT Staffid, Fname, Mname, Lname FROM Staff_Tbl WITH (NOLOCK)"
+        Using cmd As SqlCommand = CreateCommand(checkSql, CommandType.Text)
+            Using dr As SqlDataReader = cmd.ExecuteReader()
+                While dr.Read()
+                    If dr("Staffid").ToString().Equals(Txt_EmpID.Text.Trim(), StringComparison.OrdinalIgnoreCase) Then
+                        existingid = True
+                    ElseIf dr("Fname").ToString().Equals(txt_fname.Text.Trim(), StringComparison.OrdinalIgnoreCase) AndAlso
+                           dr("Mname").ToString().Equals(txt_mname.Text.Trim(), StringComparison.OrdinalIgnoreCase) AndAlso
+                           dr("Lname").ToString().Equals(txt_lname.Text.Trim(), StringComparison.OrdinalIgnoreCase) Then
+                        existingname = True
+                    End If
+                End While
+            End Using
+        End Using
 
-        str = "Select * from Staff_Tbl"
-        cmd = New SqlCommand(str, sqlconn)
-        dr = cmd.ExecuteReader
-        While dr.Read
-            If dr("Staffid").ToString.Equals(Txt_EmpID.Text) Then
-                existingid = True
-            ElseIf dr("Fname").ToString.Equals(txt_fname.Text) AndAlso dr("Mname").ToString.Equals(txt_mname.Text) AndAlso dr("Lname").ToString.Equals(txt_lname.Text) Then
-                existingname = True
-            End If
-
-        End While
-        dr.Close()
-        cmd.Dispose()
-
-        If existingid = True Then
+        If existingid Then
             MsgBox("Employee ID already exists. Please use a different ID.", MsgBoxStyle.Exclamation, "Duplicate ID")
-        ElseIf existingname = True Then
+        ElseIf existingname Then
             MsgBox("Employee name already exists. Please use a different name.", MsgBoxStyle.Exclamation, "Duplicate Name")
-        ElseIf txt_fname.Text = "" Or txt_mname.Text = "" Or txt_lname.Text = "" Or txt_address.Text = "" Then
-            MsgBox("Please fill in all required fields.", MsgBoxStyle.Exclamation, "Missing Information")
-        ElseIf pb_empimage.Image Is Nothing Then
-            MsgBox("Please select an employee image.", MsgBoxStyle.Exclamation, "Missing Image")
         Else
             createnewemployee()
             CreateNewAutoNumber()
             AutoNumber()
             clearall()
-            MsgBox("New Employee Added Successfully!", MsgBoxStyle.Information, "biglang Success")
-            Staff_register.readEmployee("Select * from Staff_Tbl where Status = 'Active' order by Staffid ASC")
+            MsgBox("New Employee Added Successfully!", MsgBoxStyle.Information, "Success")
+            Staff_register.readEmployee("SELECT Staffid, Fname, Mname, Lname, Extension, Address, Position, Status, Date_Start, Date_End " &
+                                          "FROM Staff_Tbl WITH (NOLOCK) WHERE Status = 'Active' ORDER BY Staffid ASC")
             Me.Close()
         End If
-
     End Sub
 
     Private Sub BtnCancel_Click(sender As Object, e As EventArgs)
-        Me.Close()
+        Try
+            If Not isEditMode Then
+                DeleteFingerprintsForCurrentStaff()
+            End If
+            clearall()
+        Catch ex As Exception
+            MsgBox("Error cancelling: " & ex.Message, MsgBoxStyle.Exclamation, "Cancel Error")
+        Finally
+            Me.Close()
+        End Try
     End Sub
 
-
     Sub addupdatebutton()
+        isEditMode = True
         Panel1.Controls.Clear()
 
-        Dim btnUpdate As New Button()
-        With btnUpdate
-
-            .Text = "Update"
-            .Name = "btnUpdate"
-            .Size = New Size(159, 35)
-            .Location = New Point(10, 10) ' X=10, Y=10 (Top left of the panel)
-            .BackColor = Color.RoyalBlue
-            .ForeColor = Color.White
+        Dim btnUpdate As New Button() With {
+            .Text = "Update",
+            .Name = "btnUpdate",
+            .Size = New Size(159, 35),
+            .Location = New Point(10, 10),
+            .BackColor = Color.RoyalBlue,
+            .ForeColor = Color.White,
             .FlatStyle = FlatStyle.Flat
-        End With
-
-        ' Link the Save button to its click event
+        }
         AddHandler btnUpdate.Click, AddressOf BtnUpdate_Click
 
-        ' 2. Create the Cancel Button
-        Dim btnCancel As New Button()
-        btnCancel.Text = "Cancel"
-        btnCancel.Name = "btnCancel"
-        btnCancel.Size = New Size(159, 35)
-        ' Position it 15 pixels to the right of the Save button
-        btnCancel.Location = New Point(btnUpdate.Right + 15, 10)
-        btnCancel.BackColor = Color.Crimson
-        btnCancel.ForeColor = Color.White
-        btnCancel.FlatStyle = FlatStyle.Flat
-
-        ' Link the Cancel button to its click event
+        Dim btnCancel As New Button() With {
+            .Text = "Cancel",
+            .Name = "btnCancel",
+            .Size = New Size(159, 35),
+            .Location = New Point(btnUpdate.Right + 15, 10),
+            .BackColor = Color.Crimson,
+            .ForeColor = Color.White,
+            .FlatStyle = FlatStyle.Flat
+        }
         AddHandler btnCancel.Click, AddressOf BtnCancel_Click
 
-        ' 3. Add both buttons to your Panel (replace "Panel1" with your panel's actual name)
         Panel1.Controls.Add(btnUpdate)
         Panel1.Controls.Add(btnCancel)
-
     End Sub
 
     Private Sub BtnUpdate_Click(sender As Object, e As EventArgs)
-        If txt_fname.Text = "" Or txt_mname.Text = "" Or txt_lname.Text = "" Or txt_address.Text = "" Then
-            MsgBox("Please fill in all required fields.", MsgBoxStyle.Exclamation, "Missing Information")
-        ElseIf pb_empimage.Image Is Nothing Then
-            MsgBox("Please select an employee image.", MsgBoxStyle.Exclamation, "Missing Image")
-        Else
-            updateEmployee()
-            AutoNumber()
-            clearall()
-            MsgBox("New Employee Updated Successfully!", MsgBoxStyle.Information, "biglang Success")
-            Staff_register.readEmployee("Select * from Staff_Tbl where Status = 'Active' order by Staffid ASC")
-            Me.Close()
-        End If
+        If Not ValidateEmployeeInputs() Then Return
 
+        updateEmployee()
+        AutoNumber()
+        clearall()
+        MsgBox("New Employee Updated Successfully!", MsgBoxStyle.Information, "Success")
+        Staff_register.readEmployee("SELECT Staffid, Fname, Mname, Lname, Extension, Address, Position, Status, Date_Start, Date_End " &
+                                      "FROM Staff_Tbl WITH (NOLOCK) WHERE Status = 'Active' ORDER BY Staffid ASC")
+        Me.Close()
     End Sub
 
     Private Sub btn_addfinger_Click(sender As Object, e As EventArgs) Handles btn_addfinger.Click

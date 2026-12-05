@@ -77,7 +77,6 @@ Partial Class ServiceManagement
         Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None
         Me.Name = "ServiceManagement"
         Me.Text = "ServiceManagement"
-        Me.WindowState = System.Windows.Forms.FormWindowState.Maximized
         Me.ResumeLayout(False)
 
     End Sub

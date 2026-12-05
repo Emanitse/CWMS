@@ -1,179 +1,356 @@
 ﻿Imports System.Data.SqlClient
+Imports System.Drawing
+Imports System.Linq
+Imports System.Runtime.InteropServices
+Imports ZKFPEngXControl
 
 Public Class ScanFingerPrint
     Private WithEvents AxZKFPEngX1 As ZKFPEngXControl.ZKFPEngX
+    Private WithEvents btnExit As System.Windows.Forms.Button
+    Private isEngineReady As Boolean = False
 
     Public recnumber As String
-    Dim identifiedStaffId As String = ""
-    Dim identifiedName As String = ""
-    Dim status As String = ""
+    Private identifiedStaffId As String = ""
+    Private identifiedName As String = ""
+    Private status As String = "IN"
+
+    ' Tracks whether we are updating an existing IN row (OUT) or inserting a new row (IN)
+    Private activeLogRec As String = ""
+
+    Private Sub InitializeExitButton()
+        If btnExit IsNot Nothing Then
+            PositionExitButton()
+            Return
+        End If
+
+        btnExit = New System.Windows.Forms.Button With {
+            .Name = "btnExit",
+            .Text = "✕",
+            .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold),
+            .Size = New Size(28, 24),
+            .BackColor = Color.IndianRed,
+            .ForeColor = Color.White,
+            .FlatStyle = FlatStyle.Flat,
+            .Cursor = Cursors.Hand,
+            .TabStop = False
+        }
+        btnExit.FlatAppearance.BorderSize = 0
+
+        Me.Controls.Add(btnExit)
+        btnExit.BringToFront()
+        PositionExitButton()
+    End Sub
+
+    Private Sub PositionExitButton()
+        If btnExit Is Nothing Then Return
+
+        Dim marginRight As Integer = 10
+        Dim topY As Integer = 6
+        btnExit.Location = New Point(Math.Max(10, Me.ClientSize.Width - btnExit.Width - marginRight), topY)
+        btnExit.BringToFront()
+    End Sub
+
+    Private Sub ScanFingerPrint_Resize(sender As Object, e As EventArgs) Handles Me.Resize
+        PositionExitButton()
+    End Sub
+
+    Private Sub btnExit_Click(sender As Object, e As EventArgs) Handles btnExit.Click
+        Timer1.Stop()
+        ReleaseScanner()
+
+        If Application.OpenForms().OfType(Of Dashboard)().Any() Then
+            Dashboard.Time.Show()
+            Dashboard.Dts.Show()
+            Dashboard.loadslots()
+        End If
+
+        Me.Close()
+    End Sub
+
     Private Sub ScanFingerPrint_Load(sender As Object, e As EventArgs) Handles MyBase.Load
-        Connect()
+        InitializeExitButton()
+        EnsureConnectionOpen()
         AutoNumber()
+
         Label1.Text = "2"
-        Timer1.Interval = 1000 ' Sets the clock countdown processing intervals to 1 second
+        Timer1.Interval = 1000
         Timer1.Start()
+    End Sub
+
+    Private Sub EnsureConnectionOpen()
+        If sqlconn.State = ConnectionState.Closed Then
+            sqlconn.Open()
+        End If
+    End Sub
+
+    Private Function CreateCommand(ByVal sqlText As String, ByVal cmdType As CommandType) As SqlCommand
+        EnsureConnectionOpen()
+        Dim cmd As New SqlCommand(sqlText, sqlconn)
+        cmd.CommandType = cmdType
+        cmd.CommandTimeout = 60
+        Return cmd
+    End Function
+
+    Private Sub InvokeUI(action As Action)
+        If Me.IsDisposed OrElse Not Me.IsHandleCreated Then Return
+        If Me.InvokeRequired Then
+            Me.Invoke(action)
+        Else
+            action()
+        End If
+    End Sub
+
+    Private Sub ResetFormLayout()
+        If PictureBox1.Image IsNot Nothing Then
+            PictureBox1.Image.Dispose()
+        End If
+        PictureBox1.Image = Nothing
+        PictureBox1.Refresh()
     End Sub
 
     Sub CreateNewAutoNumber()
         Try
-            Dim cmd As New SqlCommand
-            With cmd
-                .Connection = sqlconn
-                .CommandText = "SP_AutoNumber"
-                .CommandType = CommandType.StoredProcedure
-                .Parameters.AddWithValue("@pfx", "LOG")
-            End With
-            cmd.ExecuteScalar()
-            cmd.Dispose()
+            Using cmdSp As SqlCommand = CreateCommand("SP_AutoNumber", CommandType.StoredProcedure)
+                cmdSp.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "LOG"
+                cmdSp.ExecuteNonQuery()
+            End Using
         Catch ex As Exception
-            MsgBox(ex.Message)
+            MessageBox.Show("AutoNumber procedure error: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
         End Try
     End Sub
 
     Sub AutoNumber()
-        Dim number As String
-        str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx"
-        cmd = New SqlClient.SqlCommand(str, sqlconn)
-        With cmd
-            .Parameters.AddWithValue("@pfx", "LOG")
-            If IsDBNull(cmd.ExecuteScalar) Then
-                CreateNewAutoNumber()
-                Dim number1 As String
-                str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx"
-                cmd = New SqlClient.SqlCommand(str, sqlconn)
-                With cmd
-                    .Parameters.AddWithValue("@pfx  ", "LOG")
-                    number1 = Convert.ToString(cmd.ExecuteScalar)
-                    recnumber = number1
-                End With
-                cmd.ExecuteNonQuery()
-                cmd.Dispose()
-            Else
-                number = Convert.ToString(cmd.ExecuteScalar)
-                recnumber = number
-            End If
-        End With
-        cmd.ExecuteNonQuery()
-        cmd.Dispose()
+        Try
+            Dim sql As String = "SELECT MAX(NewNumber) FROM Autonumber WITH (NOLOCK) WHERE pfx = @pfx"
+
+            Using cmdNum As SqlCommand = CreateCommand(sql, CommandType.Text)
+                cmdNum.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "LOG"
+                Dim result As Object = cmdNum.ExecuteScalar()
+
+                If result Is Nothing OrElse IsDBNull(result) Then
+                    CreateNewAutoNumber()
+                    Using cmdRetry As SqlCommand = CreateCommand(sql, CommandType.Text)
+                        cmdRetry.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "LOG"
+                        Dim retryResult As Object = cmdRetry.ExecuteScalar()
+                        recnumber = If(retryResult IsNot Nothing AndAlso Not IsDBNull(retryResult), retryResult.ToString(), "")
+                    End Using
+                Else
+                    recnumber = result.ToString()
+                End If
+            End Using
+        Catch ex As Exception
+            MessageBox.Show("AutoNumber error: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
     End Sub
+
     Sub scanfinger()
         Try
+            ReleaseScanner()
+
             AxZKFPEngX1 = New ZKFPEngXControl.ZKFPEngX()
             AxZKFPEngX1.SensorIndex = 0
 
             If AxZKFPEngX1.InitEngine() = 0 Then
-                ' Set to False because we are MATCHING/VERIFYING active profiles, not tracking enrollments
+                isEngineReady = True
                 AxZKFPEngX1.IsRegister = False
                 AxZKFPEngX1.BeginCapture()
 
                 Label1.Text = "ACTIVE"
                 Label1.ForeColor = Color.Green
             Else
-                MsgBox("Hardware Initialization Link Error. Verify reader connection ports.")
+                MessageBox.Show("Hardware Initialization Link Error. Verify reader connection ports.", "Scanner Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
             End If
         Catch ex As Exception
-            MessageBox.Show("ActiveX Module Allocation Instance Fault: " & ex.Message)
+            MessageBox.Show("ActiveX Module Allocation Fault: " & ex.Message, "Runtime Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
+    End Sub
+
+    Private Sub DrawScannerImageToPictureBox()
+        If AxZKFPEngX1 Is Nothing Then Return
+        If PictureBox1.Width <= 0 OrElse PictureBox1.Height <= 0 Then Return
+
+        Dim bmp As New Bitmap(PictureBox1.Width, PictureBox1.Height)
+        Try
+            Using memoryGraphics As Graphics = Graphics.FromImage(bmp)
+                Dim hdc As IntPtr = memoryGraphics.GetHdc()
+                Try
+                    If AxZKFPEngX1 Is Nothing Then Return
+                    AxZKFPEngX1.PrintImageAt(hdc.ToInt32(), 0, 0, PictureBox1.Width, PictureBox1.Height)
+                Finally
+                    memoryGraphics.ReleaseHdc(hdc)
+                End Try
+            End Using
+
+            If PictureBox1.Image IsNot Nothing Then
+                PictureBox1.Image.Dispose()
+            End If
+            PictureBox1.Image = bmp
+            PictureBox1.Refresh()
+            bmp = Nothing
+        Catch
+            If bmp IsNot Nothing Then
+                bmp.Dispose()
+            End If
+            Throw
         End Try
     End Sub
 
     Private Sub AxZKFPEngX1_OnImageReceived(ByRef AImageValid As Boolean) Handles AxZKFPEngX1.OnImageReceived
         If AImageValid Then
-            Try
-                Dim bmp As New Bitmap(PictureBox1.Width, PictureBox1.Height)
-                Using memoryGraphics As Graphics = Graphics.FromImage(bmp)
-                    Dim hdc As IntPtr = memoryGraphics.GetHdc()
-                    AxZKFPEngX1.PrintImageAt(hdc.ToInt32(), 0, 0, PictureBox1.Width, PictureBox1.Height)
-                    memoryGraphics.ReleaseHdc(hdc)
-                End Using
-
-                If PictureBox1.Image IsNot Nothing Then PictureBox1.Image.Dispose()
-                PictureBox1.Image = bmp
-            Catch ex As Exception
-                ' Safely bypass processing skip drops
-            End Try
+            InvokeUI(Sub()
+                         Try
+                             DrawScannerImageToPictureBox()
+                         Catch
+                             ' Ignore frame drop
+                         End Try
+                     End Sub)
         End If
     End Sub
 
     Private Sub AxZKFPEngX1_OnCapture(ByVal ActionResult As Boolean, ByVal ATemplate As Object) Handles AxZKFPEngX1.OnCapture
-        If Not ActionResult Then
-            MsgBox("Bad scan reading quality. Lift and press your finger flatly against the sensor.")
-            Return
-        End If
+        InvokeUI(Sub()
+                     Try
+                         If Not ActionResult Then
+                             MessageBox.Show("Bad scan reading quality. Lift and press your finger flatly against the sensor.", "Scan Quality", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                             Return
+                         End If
 
-        ' 1. Capture the live finger template as a string from the active scan
-        Dim liveTemplateStr As String = AxZKFPEngX1.GetTemplateAsString()
-        Dim matchFound As Boolean = False
+                         If AxZKFPEngX1 Is Nothing Then
+                             MessageBox.Show("Scanner is not initialized.", "Scanner Error", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                             Return
+                         End If
 
+                         Dim liveTemplateStr As String = AxZKFPEngX1.GetTemplateAsString()
+                         If String.IsNullOrWhiteSpace(liveTemplateStr) Then
+                             MessageBox.Show("Could not read fingerprint template. Please try again.", "Scan Error", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                             Return
+                         End If
 
-        ' Construct query using your global variable architecture
-        str = "SELECT F.Staff_id, S.Fname, S.Mname, S.Lname, S.Extension, F.FPrint " &
-          "FROM FingerPirnt_tbl F " &
-          "INNER JOIN Staff_Tbl S ON F.Staff_id = S.Staffid"
+                         Dim matchFound As Boolean = False
+                         identifiedStaffId = ""
+                         identifiedName = ""
+
+                         Dim matchSql As String = "SELECT F.Staff_id, S.Fname, S.Mname, S.Lname, S.Extension, F.FPrint " &
+                                                "FROM FingerPirnt_tbl F WITH (NOLOCK) " &
+                                                "INNER JOIN Staff_Tbl S WITH (NOLOCK) ON F.Staff_id = S.Staffid"
+
+                         Using cmdMatch As SqlCommand = CreateCommand(matchSql, CommandType.Text)
+                             Using reader As SqlDataReader = cmdMatch.ExecuteReader()
+                                 Dim regChanged As Boolean = False
+                                 While reader.Read()
+                                     Dim dbTemplateStr As String = reader("FPrint").ToString()
+                                     If String.IsNullOrWhiteSpace(dbTemplateStr) Then Continue While
+
+                                     If AxZKFPEngX1.VerFingerFromStr(dbTemplateStr, liveTemplateStr, False, regChanged) Then
+                                         matchFound = True
+                                         identifiedStaffId = reader("Staff_id").ToString()
+                                         identifiedName = String.Join(" ", {
+                                             reader("Fname").ToString().Trim(),
+                                             reader("Mname").ToString().Trim(),
+                                             reader("Lname").ToString().Trim(),
+                                             reader("Extension").ToString().Trim()
+                                         }.Where(Function(part) Not String.IsNullOrWhiteSpace(part)))
+                                         Exit While
+                                     End If
+                                 End While
+                             End Using
+                         End Using
+
+                         If matchFound Then
+                             checkstatus()
+                             savetimelogs()
+
+                             MessageBox.Show("Welcome back, " & identifiedName & vbCrLf &
+                                             "Staff ID: " & identifiedStaffId & vbCrLf &
+                                             "Status: " & status,
+                                             "Verification Successful", MessageBoxButtons.OK, MessageBoxIcon.Information)
+
+                             Dim readall As String = "SELECT L.Rec, L.T_date, L.Timelog, L.T_stat, S.Staffid, S.Fname, S.Mname, S.Lname, S.Extension " &
+                                                    "FROM Emp_logs AS L WITH (NOLOCK) " &
+                                                    "INNER JOIN Staff_Tbl AS S WITH (NOLOCK) ON S.Staffid = L.staff_id " &
+                                                    "WHERE L.T_date = CAST(GETDATE() AS date)"
+                             Staff_logs.readLogs(readall)
+                         Else
+                             MessageBox.Show("No matching fingerprint found. Please try again.", "Verification Failed", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                         End If
+                     Catch ex As Exception
+                         MessageBox.Show("Fingerprint log error: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+                     Finally
+                         ResetFormLayout()
+                     End Try
+                 End Sub)
+    End Sub
+
+    Sub checkstatus()
+        status = "IN"
+        activeLogRec = ""
 
         Try
-            ' Ensure connection is open if managed globally
-            If sqlconn.State = ConnectionState.Closed Then sqlconn.Open()
+            Dim statusSql As String = "SELECT TOP 1 Rec, T_stat FROM Emp_logs WITH (NOLOCK) " &
+                                    "WHERE staff_id = @staff_id AND T_date = CAST(GETDATE() AS date) " &
+                                    "ORDER BY Rec DESC"
 
-            cmd = New SqlCommand(str, sqlconn)
-            dr = cmd.ExecuteReader()
-            Dim regChanged As Boolean = False
-
-            While dr.Read()
-                ' 1. Pull out the saved fingerprint string from the database row
-                Dim dbTemplateStr As String = dr("FPrint").ToString()
-
-                ' 2. MATCH STEP: Use VerFingerFromStr with its required 4 arguments:
-                ' Parameter 1 (ByRef): Stored/Registered Template String from DB
-                ' Parameter 2 (ByVal): Live Scanned Template String from Sensor
-                ' Parameter 3 (ByVal): Boolean flag (False means do not automatically merge/update template)
-                ' Parameter 4 (ByRef): Boolean flag to catch if the registration template changed
-                If AxZKFPEngX1.VerFingerFromStr(dbTemplateStr, liveTemplateStr, False, regChanged) = True Then
-                    matchFound = True
-                    identifiedStaffId = dr("Staff_id").ToString()
-                    identifiedName = dr("Fname").ToString() & " " & dr("Mname").ToString() & " " & dr("Lname").ToString() & " " & dr("Extension").ToString()
-                    Exit While ' Break loop immediately when matched
-                End If
-
-            End While
+            Using cmdStatus As SqlCommand = CreateCommand(statusSql, CommandType.Text)
+                cmdStatus.Parameters.Add("@staff_id", SqlDbType.VarChar, 50).Value = identifiedStaffId
+                Using reader As SqlDataReader = cmdStatus.ExecuteReader()
+                    If reader.Read() Then
+                        Dim lastStat As String = reader("T_stat").ToString().Trim().ToUpper()
+                        If lastStat = "IN" Then
+                            status = "OUT"
+                            activeLogRec = reader("Rec").ToString()
+                        Else
+                            status = "IN"
+                        End If
+                    End If
+                End Using
+            End Using
         Catch ex As Exception
-            MessageBox.Show("Database reading error: " & ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
-        Finally
-            ' Always close reader safely to release resource locks
-            If dr IsNot Nothing AndAlso Not dr.IsClosed Then dr.Close()
-            If cmd IsNot Nothing Then cmd.Dispose()
+            MessageBox.Show("Error checking log status: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
         End Try
+    End Sub
 
-        ' 4. Process matches
-        If matchFound Then
-            MessageBox.Show("Welcome back, " & identifiedName & vbCrLf & "Staff ID: " & identifiedStaffId,
-                        "Verification Successful", MessageBoxButtons.OK, MessageBoxIcon.Information)
-            ' Place your post-login operations or attendance system updates here
-            checkstatus()
-            savetimelogs()
-            CreateNewAutoNumber()
+    Sub savetimelogs()
+        Dim nowStamp As DateTime = DateTime.Now
+
+        If String.IsNullOrWhiteSpace(recnumber) Then
             AutoNumber()
-
-            Dim readall As String = "Select L.Rec, L.T_date, L.Timelog, L.T_stat, S.Staffid, S.Fname, S.Mname, S.Lname, S.Extension  from Emp_logs as 
-                L Inner join Staff_Tbl as S on S.Staffid = L.staff_id where L.T_date = CAST(GETDATE() as date)"
-            Staff_logs.readLogs(readall)
-        Else
-            MessageBox.Show("No matching fingerprint found. Please try again.",
-                        "Verification Failed", MessageBoxButtons.OK, MessageBoxIcon.Warning)
         End If
 
+        Dim insertSql As String = "INSERT INTO Emp_logs (Rec, staff_id, T_date, Timelog, T_stat) " &
+                                "VALUES (@Rec, @staff_id, @T_date, @Timelog, @T_stat)"
 
+        Using cmdLog As SqlCommand = CreateCommand(insertSql, CommandType.Text)
+            cmdLog.Parameters.Add("@Rec", SqlDbType.VarChar, 50).Value = recnumber
+            cmdLog.Parameters.Add("@staff_id", SqlDbType.VarChar, 50).Value = identifiedStaffId
+            cmdLog.Parameters.Add("@T_date", SqlDbType.Date).Value = nowStamp.Date
+            cmdLog.Parameters.Add("@Timelog", SqlDbType.VarChar, 20).Value = nowStamp.ToString("HH:mm:ss")
+            cmdLog.Parameters.Add("@T_stat", SqlDbType.VarChar, 10).Value = status
+            cmdLog.ExecuteNonQuery()
+        End Using
+
+        CreateNewAutoNumber()
+        AutoNumber()
+    End Sub
+
+    Private Sub ReleaseScanner()
+        Try
+            If AxZKFPEngX1 IsNot Nothing Then
+                If isEngineReady Then
+                    AxZKFPEngX1.EndCapture()
+                End If
+                Marshal.ReleaseComObject(AxZKFPEngX1)
+                AxZKFPEngX1 = Nothing
+            End If
+        Catch
+            ' Ignore cleanup errors
+        Finally
+            isEngineReady = False
+        End Try
     End Sub
 
     Private Sub ScanFingerPrint_FormClosing(sender As Object, e As FormClosingEventArgs) Handles MyBase.FormClosing
-        Try
-            If AxZKFPEngX1 IsNot Nothing Then AxZKFPEngX1.EndCapture()
-        Catch ex As Exception
-        End Try
-    End Sub
-
-    Private Sub PictureBox1_Click(sender As Object, e As EventArgs)
-
+        Timer1.Stop()
+        ReleaseScanner()
     End Sub
 
     Private Sub Timer1_Tick(sender As Object, e As EventArgs) Handles Timer1.Tick
@@ -188,44 +365,7 @@ Public Class ScanFingerPrint
         End If
     End Sub
 
-    Sub checkstatus()
-        str = "Select * from Emp_logs where staff_id = '" & identifiedStaffId & "' and T_date = CAST(GETDATE() as date)"
-        cmd = New SqlCommand(str, sqlconn)
-        dr = cmd.ExecuteReader
-        If dr.HasRows Then
-            str = "Select TOP 1(Timelog) as lastlog, T_stat from Emp_logs where staff_id = '" & identifiedStaffId & "' group by staff_id, T_date, T_stat, Timelog order by Timelog  DESC"
-            cmd = New SqlCommand(str, sqlconn)
-            dr = cmd.ExecuteReader
-            While dr.Read
-                If dr("T_stat").ToString.Equals("IN") Then
-                    status = "OUT"
-                ElseIf dr("T_stat").ToString.Equals("OUT") Then
-                    status = "IN"
-                End If
-            End While
-        Else
-            status = "IN"
-        End If
-
-        dr.Close()
-        cmd.Dispose()
-
+    Private Sub PictureBox1_Click(sender As Object, e As EventArgs) Handles PictureBox1.Click
 
     End Sub
-
-    Sub savetimelogs()
-
-        query = "Insert Into Emp_logs (Rec, staff_id, T_date,Timelog,T_stat) values (@Rec, @staff_id, @T_date,@Timelog,@T_stat)"
-        cmd = New SqlCommand(query, sqlconn)
-        With cmd
-            .Parameters.AddWithValue("@Rec", recnumber)
-            .Parameters.AddWithValue("@staff_id", identifiedStaffId)
-            .Parameters.AddWithValue("@T_date", Date.Now.ToString("MM/dd/yyyy"))
-            .Parameters.AddWithValue("@Timelog", Date.Now.ToString("HH:mm:ss"))
-            .Parameters.AddWithValue("@T_stat", status)
-        End With
-        cmd.ExecuteNonQuery()
-        cmd.Dispose()
-    End Sub
-
 End Class

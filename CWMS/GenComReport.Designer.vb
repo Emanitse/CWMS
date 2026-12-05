@@ -118,7 +118,9 @@ Partial Class GenComReport
         Me.Controls.Add(Me.DateTimePicker1)
         Me.Controls.Add(Me.ReportViewer1)
         Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None
+        Me.Location = New System.Drawing.Point(100, 100)
         Me.Name = "GenComReport"
+        Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen
         Me.Text = "Generate Commission Report"
         CType(Me.Transaction_tblBindingSource, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.DataSet1, System.ComponentModel.ISupportInitialize).EndInit()

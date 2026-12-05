@@ -1,15 +1,193 @@
 ﻿Imports System.Data.SqlClient
 
 Public Class ServiceManagement
+    Private WithEvents btnExit As Button
+    Private backdropBox As PictureBox
+    Private isUpdatingLayout As Boolean = False
+    Private isBackdropCaptured As Boolean = False
+
+    Private Sub InitializeExitButton()
+        If btnExit IsNot Nothing Then
+            PositionTopBarControls()
+            Return
+        End If
+
+        btnExit = New Button With {
+            .Name = "btnExit",
+            .Text = "✕",
+            .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold),
+            .Size = New Size(28, 24),
+            .BackColor = Color.IndianRed,
+            .ForeColor = Color.White,
+            .FlatStyle = FlatStyle.Flat,
+            .Cursor = Cursors.Hand,
+            .TabStop = False
+        }
+        btnExit.FlatAppearance.BorderSize = 0
+
+        Me.Controls.Add(btnExit)
+        btnExit.BringToFront()
+        PositionTopBarControls()
+    End Sub
+
+    Private Sub PositionTopBarControls()
+        If btnExit Is Nothing Then Return
+
+        Dim marginRight As Integer = 10
+        Dim topY As Integer = 6
+
+        btnExit.Location = New Point(Math.Max(10, Me.ClientSize.Width - btnExit.Width - marginRight), topY)
+    End Sub
+
+    Private Sub CenterWithinParent()
+        If Me.Parent Is Nothing Then Return
+
+        Dim x As Integer = Math.Max(0, (Me.Parent.ClientSize.Width - Me.Width) \ 2)
+        Dim y As Integer = Math.Max(0, (Me.Parent.ClientSize.Height - Me.Height) \ 2)
+        Me.Location = New Point(x, y)
+    End Sub
+
+    Private Sub EnsureBackgroundBlur()
+        If isUpdatingLayout OrElse Me.Parent Is Nothing Then Return
+        If Me.Parent.ClientSize.Width <= 0 OrElse Me.Parent.ClientSize.Height <= 0 Then Return
+
+        If backdropBox Is Nothing Then
+            backdropBox = New PictureBox With {
+                .Name = "ServiceManagementBackdropBlur",
+                .Location = Point.Empty,
+                .SizeMode = PictureBoxSizeMode.StretchImage
+            }
+            Me.Parent.Controls.Add(backdropBox)
+        End If
+
+        backdropBox.Size = Me.Parent.ClientSize
+
+        If Not isBackdropCaptured Then
+            isUpdatingLayout = True
+            Try
+                backdropBox.Visible = False
+                Me.Visible = False
+
+                Dim snap As New Bitmap(Me.Parent.ClientSize.Width, Me.Parent.ClientSize.Height)
+                Me.Parent.DrawToBitmap(snap, New Rectangle(0, 0, snap.Width, snap.Height))
+
+                Dim smallW As Integer = Math.Max(1, snap.Width \ 6)
+                Dim smallH As Integer = Math.Max(1, snap.Height \ 6)
+                Dim blurred As New Bitmap(snap.Width, snap.Height)
+
+                Using smallBmp As New Bitmap(smallW, smallH)
+                    Using gSmall As Graphics = Graphics.FromImage(smallBmp)
+                        gSmall.InterpolationMode = Drawing2D.InterpolationMode.HighQualityBilinear
+                        gSmall.DrawImage(snap, 0, 0, smallW, smallH)
+                    End Using
+
+                    Using gBlur As Graphics = Graphics.FromImage(blurred)
+                        gBlur.InterpolationMode = Drawing2D.InterpolationMode.HighQualityBicubic
+                        gBlur.DrawImage(smallBmp, 0, 0, blurred.Width, blurred.Height)
+
+                        Using dimBrush As New SolidBrush(Color.FromArgb(75, 15, 23, 42))
+                            gBlur.FillRectangle(dimBrush, 0, 0, blurred.Width, blurred.Height)
+                        End Using
+                    End Using
+                End Using
+
+                snap.Dispose()
+
+                If backdropBox.Image IsNot Nothing Then
+                    backdropBox.Image.Dispose()
+                End If
+                backdropBox.Image = blurred
+                isBackdropCaptured = True
+            Finally
+                Me.Visible = True
+                backdropBox.Visible = True
+                backdropBox.BringToFront()
+                Me.BringToFront()
+                isUpdatingLayout = False
+            End Try
+        Else
+            backdropBox.Visible = True
+            backdropBox.BringToFront()
+            Me.BringToFront()
+        End If
+    End Sub
+
+    Private Sub RemoveBackgroundBlur()
+        isBackdropCaptured = False
+        If backdropBox IsNot Nothing Then
+            If Me.Parent IsNot Nothing AndAlso Me.Parent.Controls.Contains(backdropBox) Then
+                Me.Parent.Controls.Remove(backdropBox)
+            End If
+            If backdropBox.Image IsNot Nothing Then
+                backdropBox.Image.Dispose()
+            End If
+            backdropBox.Dispose()
+            backdropBox = Nothing
+        End If
+    End Sub
+
+    Private Sub ParentContainer_Resize(sender As Object, e As EventArgs)
+        If isUpdatingLayout Then Return
+        CenterWithinParent()
+        If backdropBox IsNot Nothing Then
+            backdropBox.Size = Me.Parent.ClientSize
+        End If
+    End Sub
+
+    Private Sub ServiceManagement_ParentChanged(sender As Object, e As EventArgs) Handles Me.ParentChanged
+        If isUpdatingLayout Then Return
+        CenterWithinParent()
+        If Me.Parent IsNot Nothing Then
+            AddHandler Me.Parent.Resize, AddressOf ParentContainer_Resize
+            EnsureBackgroundBlur()
+        End If
+    End Sub
+
+    Private Sub ServiceManagement_Resize(sender As Object, e As EventArgs) Handles Me.Resize
+        PositionTopBarControls()
+    End Sub
+
+    Private Sub ServiceManagement_VisibleChanged(sender As Object, e As EventArgs) Handles Me.VisibleChanged
+        If isUpdatingLayout Then Return
+        If Me.Visible AndAlso Me.Parent IsNot Nothing Then
+            CenterWithinParent()
+            EnsureBackgroundBlur()
+        ElseIf Not Me.Visible AndAlso backdropBox IsNot Nothing Then
+            backdropBox.Visible = False
+        End If
+    End Sub
+
+    Private Sub ServiceManagement_FormClosing(sender As Object, e As FormClosingEventArgs) Handles Me.FormClosing
+        RemoveBackgroundBlur()
+    End Sub
+
+    Private Sub btnExit_Click(sender As Object, e As EventArgs) Handles btnExit.Click
+        RemoveBackgroundBlur()
+
+        If Application.OpenForms().OfType(Of Dashboard)().Any() Then
+            Dashboard.Time.Show()
+            Dashboard.Dts.Show()
+            Dashboard.loadslots()
+        End If
+
+        Me.Close()
+    End Sub
+
     Private Sub Button3_Click(sender As Object, e As EventArgs) Handles Button3.Click
         Categorymanager.ShowDialog()
     End Sub
 
     Private Sub ServiceManagement_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        Me.DoubleBuffered = True
+        InitializeExitButton()
+        CenterWithinParent()
+        EnsureBackgroundBlur()
+
         Connect()
         serviceoption()
         readservices()
     End Sub
+
     Sub serviceoption()
         Panel1.Controls.Clear()
 
@@ -23,10 +201,6 @@ Public Class ServiceManagement
         addservice.BackColor = Color.RoyalBlue
         addservice.ForeColor = Color.White
         addservice.FlatStyle = FlatStyle.Flat
-
-
-        ' Link the Save button to its click event
-
 
         Dim datagridservice As New DataGridView()
         datagridservice.AllowUserToAddRows = False
@@ -114,8 +288,8 @@ Public Class ServiceManagement
         Panel1.Controls.Add(lbl3)
         Panel1.Controls.Add(cb1)
         Panel1.Controls.Add(cb2)
-
     End Sub
+
     Private Sub cb1_SelectedIndexChanged()
         Dim cb2 As ComboBox = CType(Panel1.Controls.Find("cbtype", True).FirstOrDefault(), ComboBox)
         Dim cb1 As ComboBox = CType(Panel1.Controls.Find("cbcategory", True).FirstOrDefault(), ComboBox)
@@ -139,7 +313,6 @@ Public Class ServiceManagement
         End While
         dr.Close()
         cmd.Dispose()
-
     End Sub
 
     Private Sub cb2_SelectedIndexChanged()
@@ -165,6 +338,7 @@ Public Class ServiceManagement
         dr.Close()
         cmd.Dispose()
     End Sub
+
     Private Sub datagridservice_CellClick(Sender As Object, e As DataGridViewCellEventArgs)
         Dim dgrid As DataGridView = CType(Panel1.Controls.Find("dgservice", True).FirstOrDefault(), DataGridView)
         If e.ColumnIndex = 8 Then
@@ -176,12 +350,10 @@ Public Class ServiceManagement
                 .TextBox2.Text = dgrid.Item(2, i).Value.ToString()
                 .ComboBox1.Text = dgrid.Item(1, i).Value.ToString()
 
-
                 Dim txtsmall As TextBox = CType(Service_Add.Panel1.Controls.Find("txt_small", True).FirstOrDefault(), TextBox)
                 Dim txtmedium As TextBox = CType(Service_Add.Panel1.Controls.Find("txt_medium", True).FirstOrDefault(), TextBox)
                 Dim txtlarge As TextBox = CType(Service_Add.Panel1.Controls.Find("txt_large", True).FirstOrDefault(), TextBox)
                 Dim txtextra As TextBox = CType(Service_Add.Panel1.Controls.Find("txt_Extra", True).FirstOrDefault(), TextBox)
-
 
                 str = "Select * from Service_tbl as S inner join Category_tbl as C on S.CAT = C.CAT where SVC = '" & .TextBox1.Text & "'"
                 cmd = New SqlCommand(str, sqlconn)
@@ -208,7 +380,6 @@ Public Class ServiceManagement
                 cmd.Dispose()
                 .updatebuttons()
                 .ShowDialog()
-
             End With
         ElseIf e.ColumnIndex = 9 Then
             Dim confirm = MsgBox("do you want to delete this record", MsgBoxStyle.YesNo)
@@ -224,10 +395,7 @@ Public Class ServiceManagement
         End If
     End Sub
 
-
     Sub readservices()
-
-
         Dim dgrid As DataGridView = CType(Panel1.Controls.Find("dgservice", True).FirstOrDefault(), DataGridView)
         dgrid.Rows.Clear()
         str = "Select * from Service_tbl as S inner join Category_tbl as C on S.CAT = C.CAT"
@@ -240,6 +408,7 @@ Public Class ServiceManagement
         dr.Close()
         cmd.Dispose()
     End Sub
+
     Private Sub addservice_Click(sender As Object, e As EventArgs)
         Service_Add.AutoNumber()
         Service_Add.addbuttons()
@@ -257,13 +426,10 @@ Public Class ServiceManagement
 
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
         packagesoption()
-
     End Sub
-
 
     Sub packagesoption()
         Panel1.Controls.Clear()
-
 
         Dim packagepanel As New FlowLayoutPanel
         Dim addpackage As New Button()
@@ -289,8 +455,6 @@ Public Class ServiceManagement
             .FlowDirection = FlowDirection.LeftToRight ' Keeps rows ordered normally
             .WrapContents = False            ' FORCES everything into a single, un-wrapped line
             .AutoScroll = True                        ' Enables the vertical scrollbar automatically
-
-
         End With
         AddHandler addpackage.Click, AddressOf addpackage_Click
         Panel1.Controls.Add(addpackage)
@@ -335,7 +499,6 @@ Public Class ServiceManagement
                 itemPanel.BackColor = Color.White
                 itemPanel.Margin = New Padding(5)
 
-
                 Dim lblName As New Label()
                 lblName.Text = packageName
                 lblName.Location = New Point(10, 10)
@@ -372,33 +535,30 @@ Public Class ServiceManagement
                 lblLine.AutoSize = True
                 lblLine.ForeColor = Color.LightGray
 
-                ' --- NEW: ACTION BUTTONS BLOCK (Placed at the absolute bottom of the card) ---
-
                 ' Configure the Edit Button
                 Dim btnEdit As New Button()
                 btnEdit.Text = "Edit"
                 btnEdit.Size = New Size(85, 30)
-                btnEdit.Location = New Point(12, 338) ' Fixed positioning near the card floor
+                btnEdit.Location = New Point(12, 338)
                 btnEdit.FlatStyle = FlatStyle.Flat
-                btnEdit.BackColor = Color.FromArgb(0, 122, 204) ' Slate Blue
+                btnEdit.BackColor = Color.FromArgb(0, 122, 204)
                 btnEdit.ForeColor = Color.White
                 btnEdit.Font = New Font("Segoe UI", 9, FontStyle.Bold)
-                btnEdit.Tag = pckId.ToString ' Store the unique ID here
+                btnEdit.Tag = pckId.ToString
                 AddHandler btnEdit.Click, AddressOf btnPackageEdit_Click
 
                 ' Configure the Delete Button
                 Dim btnDelete As New Button()
                 btnDelete.Text = "Delete"
                 btnDelete.Size = New Size(85, 30)
-                btnDelete.Location = New Point(107, 338) ' Positioned side-by-side with Edit
+                btnDelete.Location = New Point(107, 338)
                 btnDelete.FlatStyle = FlatStyle.Flat
-                btnDelete.BackColor = Color.FromArgb(209, 52, 56) ' Crimson Red
+                btnDelete.BackColor = Color.FromArgb(209, 52, 56)
                 btnDelete.ForeColor = Color.White
                 btnDelete.Font = New Font("Segoe UI", 9, FontStyle.Bold)
-                btnDelete.Tag = pckId ' Store the unique ID here
+                btnDelete.Tag = pckId
                 AddHandler btnDelete.Click, AddressOf btnPackageDelete_Click
 
-                ' Add structural elements and the action controls to the panel card
                 itemPanel.Controls.Add(lblName)
                 itemPanel.Controls.Add(lblId)
                 itemPanel.Controls.Add(lblPrices)
@@ -409,14 +569,12 @@ Public Class ServiceManagement
                 packagepanel.Controls.Add(itemPanel)
             End If
 
-            ' Append the related service strings between the divider line and action buttons
             If itemPanel IsNot Nothing AndAlso dr("Servicename") IsNot DBNull.Value Then
                 Dim lblService As New Label()
                 lblService.Text = "• " & serviceName
                 lblService.Location = New Point(12, labelTopY)
                 lblService.AutoSize = False
                 lblService.Width = 182
-                ' Caps height at 30 pixels so a massive services list won't bleed down over our buttons
                 lblService.Height = 30
                 lblService.Font = New Font("Segoe UI", 8.5, FontStyle.Regular)
                 lblService.ForeColor = Color.FromArgb(64, 64, 64)
@@ -430,6 +588,7 @@ Public Class ServiceManagement
         dr.Close()
         cmd.Dispose()
     End Sub
+
     Private Sub btnPackageDelete_Click(sender As Object, e As EventArgs)
         Dim confirm = MsgBox("Do you want to delete this package?", MsgBoxStyle.YesNo + MsgBoxStyle.Question, "Confirm Delete")
         If confirm = MsgBoxResult.Yes Then
@@ -448,20 +607,17 @@ Public Class ServiceManagement
             MsgBox("Package deleted successfully.", MsgBoxStyle.Information, "Delete Package")
             readpackages()
         End If
-
-
     End Sub
+
     Private Sub addpackage_Click(sender As Object, e As EventArgs)
         Packages_Add.StartPosition = FormStartPosition.Manual
         Packages_Add.Location = New Point(300, 200)
         Packages_Add.AutoNumber()
         Packages_Add.addbuttons()
         Packages_Add.ShowDialog()
-
     End Sub
 
     Private Sub btnPackageEdit_Click(sender As Object, e As EventArgs)
-
         Dim btn As Button = CType(sender, Button)
         Dim packageId As String = btn.Tag.ToString()
         Packages_Add.TextBox1.Text = packageId
@@ -472,11 +628,9 @@ Public Class ServiceManagement
         While dr.Read
             Packages_Add.TextBox2.Text = dr("Package").ToString()
             Packages_Add.ComboBox2.Text = dr("v_type").ToString()
-
         End While
         dr.Close()
         cmd.Dispose()
-
 
         loadpackageinclude(packageId)
         loadprices(packageId)
@@ -498,6 +652,7 @@ Public Class ServiceManagement
         cmd.Dispose()
         Packages_Add.Label7.Text = Packages_Add.DataGridView1.Rows.Count
     End Sub
+
     Sub loadprices(ByVal packageid)
         Dim smalltext As TextBox = CType(Packages_Add.Panel1.Controls.Find("txt_small", True).FirstOrDefault(), TextBox)
         Dim mediumtext As TextBox = CType(Packages_Add.Panel1.Controls.Find("txt_medium", True).FirstOrDefault(), TextBox)
@@ -522,11 +677,8 @@ Public Class ServiceManagement
             If extratext IsNot Nothing Then
                 extratext.Text = dr("v_extra").ToString()
             End If
-
         End While
         dr.Close()
         cmd.Dispose()
-
     End Sub
-
 End Class

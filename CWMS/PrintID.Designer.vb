@@ -31,14 +31,19 @@ Partial Class PrintID
         CType(Me.Customer_tblBindingSource, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.DataSet1, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.SuspendLayout()
-
-
+        '
+        'Customer_tblBindingSource
+        '
         Me.Customer_tblBindingSource.DataMember = "Customer_tbl"
         Me.Customer_tblBindingSource.DataSource = Me.DataSet1
-
+        '
+        'DataSet1
+        '
         Me.DataSet1.DataSetName = "DataSet1"
         Me.DataSet1.SchemaSerializationMode = System.Data.SchemaSerializationMode.IncludeSchema
-
+        '
+        'Customer_tblTableAdapter
+        '
         Me.Customer_tblTableAdapter.ClearBeforeFill = True
         '
         'ReportViewer1
@@ -61,6 +66,7 @@ Partial Class PrintID
         Me.ClientSize = New System.Drawing.Size(706, 336)
         Me.Controls.Add(Me.ReportViewer1)
         Me.Name = "PrintID"
+        Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen
         Me.Text = "PrintID"
         CType(Me.Customer_tblBindingSource, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.DataSet1, System.ComponentModel.ISupportInitialize).EndInit()
