@@ -188,27 +188,27 @@ Public Class Dashboard
 
     ' Staff Logs Button
     Private Sub Button3_Click(sender As Object, e As EventArgs) Handles Button3.Click
-        ShowChildFormInPanel(Staff_logs, Start, Staff_register, GenTransaction, GenEmReport, GenComReport, Customer_Manager, ServiceManagement)
+        ShowChildFormInPanel(Staff_logs, Start, Staff_register, GenTransaction, GenEmReport, GenComReport, CommissionSumRep, Customer_Manager, ServiceManagement)
     End Sub
 
     ' Customer Manager Button
     Private Sub Button4_Click(sender As Object, e As EventArgs) Handles Button4.Click
-        ShowChildFormInPanel(Customer_Manager, Payment, Start, GenEmReport, GenComReport, Staff_logs, Staff_register, ServiceManagement)
+        ShowChildFormInPanel(Customer_Manager, Payment, Start, GenEmReport, GenComReport, CommissionSumRep, Staff_logs, Staff_register, ServiceManagement)
     End Sub
 
     ' Service Management Button
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
-        ShowChildFormInPanel(ServiceManagement, Payment, GenTransaction, Start, GenComReport, Staff_logs, Customer_Manager, Staff_register)
+        ShowChildFormInPanel(ServiceManagement, Payment, GenTransaction, Start, GenComReport, CommissionSumRep, Staff_logs, Customer_Manager, Staff_register)
     End Sub
 
     ' Generate Company Report Button
     Private Sub Button5_Click(sender As Object, e As EventArgs) Handles Button5.Click
-        ShowChildFormInPanel(GenComReport, Payment, GenTransaction, Staff_logs, Customer_Manager, Staff_register, GenEmReport, ServiceManagement, Start)
+        ShowChildFormInPanel(GenComReport, Payment, GenTransaction, Staff_logs, Customer_Manager, Staff_register, GenEmReport, CommissionSumRep, ServiceManagement, Start)
     End Sub
 
     ' Staff Register Button
     Private Sub Button7_Click(sender As Object, e As EventArgs) Handles Button7.Click
-        ShowChildFormInPanel(Staff_register, Payment, GenTransaction, GenEmReport, Staff_logs, Start, Customer_Manager)
+        ShowChildFormInPanel(Staff_register, Payment, GenTransaction, GenEmReport, GenComReport, CommissionSumRep, Staff_logs, Start, Customer_Manager)
     End Sub
 
     ' Return to Dashboard main view
@@ -217,7 +217,7 @@ Public Class Dashboard
             Staff_register.Hide()
         End If
 
-        For Each frm As Form In {Payment, GenTransaction, GenEmReport, Staff_logs, Start, Customer_Manager, ServiceManagement, GenComReport}
+        For Each frm As Form In {Payment, GenTransaction, GenEmReport, Staff_logs, Start, Customer_Manager, ServiceManagement, GenComReport, CommissionSumRep}
             If frm IsNot Nothing AndAlso Not frm.IsDisposed Then
                 frm.Close()
             End If
@@ -908,7 +908,7 @@ Public Class Dashboard
                     Return New QueueEntryInfo With {
                         .TRNumber = reader("TRNumber").ToString().Trim(),
                         .VID = reader("VID").ToString().Trim(),
-                        .StaffId = reader("StaffId").ToString().Trim(),
+                        .StaffId = reader("Staffid").ToString().Trim(),
                         .PlateNumber = reader("PlateNumber").ToString().Trim(),
                         .StaffName = reader("StaffName").ToString().Trim()
                     }
@@ -1027,5 +1027,10 @@ Public Class Dashboard
             .readvehicle()
         End With
         Customer_add.ShowDialog()
+    End Sub
+
+    ' Generate Commission Report Button
+    Private Sub Button9_Click(sender As Object, e As EventArgs) Handles Button9.Click
+        ShowChildFormInPanel(CommissionSumRep, Payment, GenTransaction, GenEmReport, GenComReport, Staff_logs, Customer_Manager, Staff_register, ServiceManagement, Start)
     End Sub
 End Class

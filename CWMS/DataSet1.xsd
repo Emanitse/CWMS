@@ -136,6 +136,49 @@ WHERE        (TransactionDate BETWEEN @dfrom AND @dto)</CommandText>
             </Mappings>
             <Sources />
           </TableAdapter>
+          <TableAdapter BaseClass="System.ComponentModel.Component" DataAccessorModifier="AutoLayout, AnsiClass, Class, Public" DataAccessorName="DataTable2TableAdapter" GeneratorDataComponentClassName="DataTable2TableAdapter" Name="DataTable2" UserDataComponentName="DataTable2TableAdapter">
+            <MainSource>
+              <DbSource ConnectionRef="db_CWMSConnectionString (MySettings)" DbObjectType="Unknown" FillMethodModifier="Public" FillMethodName="Fill" GenerateMethods="Both" GenerateShortCommands="false" GeneratorGetMethodName="GetData" GeneratorSourceName="Fill" GetMethodModifier="Public" GetMethodName="GetData" QueryType="Rowset" ScalarCallRetval="System.Object, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" UseOptimisticConcurrency="false" UserGetMethodName="GetData" UserSourceName="Fill">
+                <SelectCommand>
+                  <DbCommand CommandType="Text" ModifiedByUser="true">
+                    <CommandText>SELECT
+    c.TransactionNumber,
+    c.ServiceDate,
+    c.StaffId,
+    (s.Fname + ' ' + s.Lname) AS StaffName,
+    t.TotalService,
+    t.TotalAmount,
+    t.NetAmount,
+    c.commission AS CommissionAmount,
+    c.Status AS CommissionStatus,
+    c.ReceiveDate
+FROM dbo.Commission_tbl AS c
+INNER JOIN dbo.Staff_Tbl AS s
+    ON c.StaffId = s.Staffid
+LEFT JOIN dbo.Transaction_tbl AS t
+    ON c.TransactionNumber = t.TransactionNumber
+ORDER BY
+    c.ServiceDate DESC,
+    c.TransactionNumber DESC</CommandText>
+                    <Parameters />
+                  </DbCommand>
+                </SelectCommand>
+              </DbSource>
+            </MainSource>
+            <Mappings>
+              <Mapping SourceColumn="TransactionNumber" DataSetColumn="TransactionNumber" />
+              <Mapping SourceColumn="ServiceDate" DataSetColumn="ServiceDate" />
+              <Mapping SourceColumn="StaffId" DataSetColumn="StaffId" />
+              <Mapping SourceColumn="StaffName" DataSetColumn="StaffName" />
+              <Mapping SourceColumn="TotalService" DataSetColumn="TotalService" />
+              <Mapping SourceColumn="TotalAmount" DataSetColumn="TotalAmount" />
+              <Mapping SourceColumn="NetAmount" DataSetColumn="NetAmount" />
+              <Mapping SourceColumn="CommissionAmount" DataSetColumn="CommissionAmount" />
+              <Mapping SourceColumn="CommissionStatus" DataSetColumn="CommissionStatus" />
+              <Mapping SourceColumn="ReceiveDate" DataSetColumn="ReceiveDate" />
+            </Mappings>
+            <Sources />
+          </TableAdapter>
         </Tables>
         <Sources />
       </DataSource>
@@ -144,9 +187,74 @@ WHERE        (TransactionDate BETWEEN @dfrom AND @dto)</CommandText>
   <xs:element name="DataSet1" msdata:IsDataSet="true" msdata:UseCurrentLocale="true" msprop:Generator_UserDSName="DataSet1" msprop:EnableTableAdapterManager="true" msprop:Generator_DataSetName="DataSet1">
     <xs:complexType>
       <xs:choice minOccurs="0" maxOccurs="unbounded">
-        <xs:element name="Customer_tbl" msprop:Generator_RowClassName="Customer_tblRow" msprop:Generator_RowEvHandlerName="Customer_tblRowChangeEventHandler" msprop:Generator_RowDeletedName="Customer_tblRowDeleted" msprop:Generator_RowDeletingName="Customer_tblRowDeleting" msprop:Generator_RowEvArgName="Customer_tblRowChangeEvent" msprop:Generator_TablePropName="Customer_tbl" msprop:Generator_RowChangedName="Customer_tblRowChanged" msprop:Generator_UserTableName="Customer_tbl" msprop:Generator_RowChangingName="Customer_tblRowChanging" msprop:Generator_TableClassName="Customer_tblDataTable" msprop:Generator_TableVarName="tableCustomer_tbl">
+        <xs:element name="Customer_tbl" msprop:Generator_RowEvHandlerName="Customer_tblRowChangeEventHandler" msprop:Generator_RowDeletedName="Customer_tblRowDeleted" msprop:Generator_RowDeletingName="Customer_tblRowDeleting" msprop:Generator_RowEvArgName="Customer_tblRowChangeEvent" msprop:Generator_TablePropName="Customer_tbl" msprop:Generator_RowChangedName="Customer_tblRowChanged" msprop:Generator_UserTableName="Customer_tbl" msprop:Generator_RowChangingName="Customer_tblRowChanging" msprop:Generator_RowClassName="Customer_tblRow" msprop:Generator_TableClassName="Customer_tblDataTable" msprop:Generator_TableVarName="tableCustomer_tbl">
           <xs:complexType>
             <xs:sequence>
+              <xs:element name="CID" msprop:Generator_ColumnPropNameInTable="CIDColumn" msprop:Generator_ColumnPropNameInRow="CID" msprop:Generator_UserColumnName="CID" msprop:Generator_ColumnVarNameInTable="columnCID" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="50" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
+              <xs:element name="Fname" msprop:Generator_ColumnPropNameInTable="FnameColumn" msprop:Generator_ColumnPropNameInRow="Fname" msprop:Generator_UserColumnName="Fname" msprop:Generator_ColumnVarNameInTable="columnFname" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="50" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
+              <xs:element name="Mname" msprop:Generator_ColumnPropNameInTable="MnameColumn" msprop:Generator_ColumnPropNameInRow="Mname" msprop:Generator_UserColumnName="Mname" msprop:Generator_ColumnVarNameInTable="columnMname" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="50" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
+              <xs:element name="Lname" msprop:Generator_ColumnPropNameInTable="LnameColumn" msprop:Generator_ColumnPropNameInRow="Lname" msprop:Generator_UserColumnName="Lname" msprop:Generator_ColumnVarNameInTable="columnLname" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="50" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
+              <xs:element name="Extension" msprop:Generator_ColumnPropNameInTable="ExtensionColumn" msprop:Generator_ColumnPropNameInRow="Extension" msprop:Generator_UserColumnName="Extension" msprop:Generator_ColumnVarNameInTable="columnExtension" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="50" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
+              <xs:element name="ContactNumber" msprop:Generator_ColumnPropNameInTable="ContactNumberColumn" msprop:Generator_ColumnPropNameInRow="ContactNumber" msprop:Generator_UserColumnName="ContactNumber" msprop:Generator_ColumnVarNameInTable="columnContactNumber" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="50" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
+              <xs:element name="Userimage" msprop:Generator_ColumnPropNameInTable="UserimageColumn" msprop:Generator_ColumnPropNameInRow="Userimage" msprop:Generator_UserColumnName="Userimage" msprop:Generator_ColumnVarNameInTable="columnUserimage" type="xs:base64Binary" minOccurs="0" />
+              <xs:element name="QRcode" msprop:Generator_ColumnPropNameInTable="QRcodeColumn" msprop:Generator_ColumnPropNameInRow="QRcode" msprop:Generator_UserColumnName="QRcode" msprop:Generator_ColumnVarNameInTable="columnQRcode" type="xs:base64Binary" minOccurs="0" />
+              <xs:element name="User_stamp" msprop:Generator_ColumnPropNameInTable="User_stampColumn" msprop:Generator_ColumnPropNameInRow="User_stamp" msprop:Generator_UserColumnName="User_stamp" msprop:Generator_ColumnVarNameInTable="columnUser_stamp" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="50" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
+              <xs:element name="Date_stamp" msprop:Generator_ColumnPropNameInTable="Date_stampColumn" msprop:Generator_ColumnPropNameInRow="Date_stamp" msprop:Generator_UserColumnName="Date_stamp" msprop:Generator_ColumnVarNameInTable="columnDate_stamp" type="xs:dateTime" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="Transaction_tbl" msprop:Generator_RowClassName="Transaction_tblRow" msprop:Generator_RowEvHandlerName="Transaction_tblRowChangeEventHandler" msprop:Generator_RowDeletedName="Transaction_tblRowDeleted" msprop:Generator_RowDeletingName="Transaction_tblRowDeleting" msprop:Generator_RowEvArgName="Transaction_tblRowChangeEvent" msprop:Generator_TablePropName="Transaction_tbl" msprop:Generator_RowChangedName="Transaction_tblRowChanged" msprop:Generator_UserTableName="Transaction_tbl" msprop:Generator_RowChangingName="Transaction_tblRowChanging" msprop:Generator_TableClassName="Transaction_tblDataTable" msprop:Generator_TableVarName="tableTransaction_tbl">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="TransactionNumber" msprop:Generator_UserColumnName="TransactionNumber" msprop:Generator_ColumnPropNameInTable="TransactionNumberColumn" msprop:Generator_ColumnPropNameInRow="TransactionNumber" msprop:Generator_ColumnVarNameInTable="columnTransactionNumber" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="50" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
               <xs:element name="CID" msprop:Generator_UserColumnName="CID" msprop:Generator_ColumnPropNameInTable="CIDColumn" msprop:Generator_ColumnPropNameInRow="CID" msprop:Generator_ColumnVarNameInTable="columnCID" minOccurs="0">
                 <xs:simpleType>
                   <xs:restriction base="xs:string">
@@ -154,14 +262,73 @@ WHERE        (TransactionDate BETWEEN @dfrom AND @dto)</CommandText>
                   </xs:restriction>
                 </xs:simpleType>
               </xs:element>
-              <xs:element name="Fname" msprop:Generator_UserColumnName="Fname" msprop:Generator_ColumnPropNameInTable="FnameColumn" msprop:Generator_ColumnPropNameInRow="Fname" msprop:Generator_ColumnVarNameInTable="columnFname" minOccurs="0">
+              <xs:element name="StaffId" msprop:Generator_UserColumnName="StaffId" msprop:Generator_ColumnPropNameInTable="StaffIdColumn" msprop:Generator_ColumnPropNameInRow="StaffId" msprop:Generator_ColumnVarNameInTable="columnStaffId" minOccurs="0">
                 <xs:simpleType>
                   <xs:restriction base="xs:string">
                     <xs:maxLength value="50" />
                   </xs:restriction>
                 </xs:simpleType>
               </xs:element>
-              <xs:element name="Mname" msprop:Generator_UserColumnName="Mname" msprop:Generator_ColumnPropNameInTable="MnameColumn" msprop:Generator_ColumnPropNameInRow="Mname" msprop:Generator_ColumnVarNameInTable="columnMname" minOccurs="0">
+              <xs:element name="TotalService" msprop:Generator_UserColumnName="TotalService" msprop:Generator_ColumnPropNameInTable="TotalServiceColumn" msprop:Generator_ColumnPropNameInRow="TotalService" msprop:Generator_ColumnVarNameInTable="columnTotalService" type="xs:int" minOccurs="0" />
+              <xs:element name="TotalAmount" msprop:Generator_UserColumnName="TotalAmount" msprop:Generator_ColumnPropNameInTable="TotalAmountColumn" msprop:Generator_ColumnPropNameInRow="TotalAmount" msprop:Generator_ColumnVarNameInTable="columnTotalAmount" type="xs:decimal" minOccurs="0" />
+              <xs:element name="AmountReceived" msprop:Generator_UserColumnName="AmountReceived" msprop:Generator_ColumnPropNameInTable="AmountReceivedColumn" msprop:Generator_ColumnPropNameInRow="AmountReceived" msprop:Generator_ColumnVarNameInTable="columnAmountReceived" type="xs:decimal" minOccurs="0" />
+              <xs:element name="Change" msprop:Generator_UserColumnName="Change" msprop:Generator_ColumnPropNameInTable="ChangeColumn" msprop:Generator_ColumnPropNameInRow="Change" msprop:Generator_ColumnVarNameInTable="columnChange" type="xs:decimal" minOccurs="0" />
+              <xs:element name="NetAmount" msprop:Generator_UserColumnName="NetAmount" msprop:Generator_ColumnPropNameInTable="NetAmountColumn" msprop:Generator_ColumnPropNameInRow="NetAmount" msprop:Generator_ColumnVarNameInTable="columnNetAmount" type="xs:decimal" minOccurs="0" />
+              <xs:element name="TransactionDate" msprop:Generator_UserColumnName="TransactionDate" msprop:Generator_ColumnPropNameInTable="TransactionDateColumn" msprop:Generator_ColumnPropNameInRow="TransactionDate" msprop:Generator_ColumnVarNameInTable="columnTransactionDate" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="UserStamp" msprop:Generator_UserColumnName="UserStamp" msprop:Generator_ColumnPropNameInTable="UserStampColumn" msprop:Generator_ColumnPropNameInRow="UserStamp" msprop:Generator_ColumnVarNameInTable="columnUserStamp" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="50" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="DataTable1" msprop:Generator_RowClassName="DataTable1Row" msprop:Generator_RowEvHandlerName="DataTable1RowChangeEventHandler" msprop:Generator_RowDeletedName="DataTable1RowDeleted" msprop:Generator_RowDeletingName="DataTable1RowDeleting" msprop:Generator_RowEvArgName="DataTable1RowChangeEvent" msprop:Generator_TablePropName="DataTable1" msprop:Generator_RowChangedName="DataTable1RowChanged" msprop:Generator_UserTableName="DataTable1" msprop:Generator_RowChangingName="DataTable1RowChanging" msprop:Generator_TableClassName="DataTable1DataTable" msprop:Generator_TableVarName="tableDataTable1">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="TransactionNumber" msprop:Generator_UserColumnName="TransactionNumber" msprop:Generator_ColumnPropNameInTable="TransactionNumberColumn" msprop:Generator_ColumnPropNameInRow="TransactionNumber" msprop:Generator_ColumnVarNameInTable="columnTransactionNumber" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="50" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
+              <xs:element name="CID" msprop:Generator_UserColumnName="CID" msprop:Generator_ColumnPropNameInTable="CIDColumn" msprop:Generator_ColumnPropNameInRow="CID" msprop:Generator_ColumnVarNameInTable="columnCID" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="50" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
+              <xs:element name="TotalAmount" msprop:Generator_UserColumnName="TotalAmount" msprop:Generator_ColumnPropNameInTable="TotalAmountColumn" msprop:Generator_ColumnPropNameInRow="TotalAmount" msprop:Generator_ColumnVarNameInTable="columnTotalAmount" type="xs:decimal" minOccurs="0" />
+              <xs:element name="AmountReceived" msprop:Generator_UserColumnName="AmountReceived" msprop:Generator_ColumnPropNameInTable="AmountReceivedColumn" msprop:Generator_ColumnPropNameInRow="AmountReceived" msprop:Generator_ColumnVarNameInTable="columnAmountReceived" type="xs:decimal" minOccurs="0" />
+              <xs:element name="Change" msprop:Generator_UserColumnName="Change" msprop:Generator_ColumnPropNameInTable="ChangeColumn" msprop:Generator_ColumnPropNameInRow="Change" msprop:Generator_ColumnVarNameInTable="columnChange" type="xs:decimal" minOccurs="0" />
+              <xs:element name="TransactionDate" msprop:Generator_UserColumnName="TransactionDate" msprop:Generator_ColumnPropNameInTable="TransactionDateColumn" msprop:Generator_ColumnPropNameInRow="TransactionDate" msprop:Generator_ColumnVarNameInTable="columnTransactionDate" type="xs:dateTime" minOccurs="0" />
+              <xs:element name="UserStamp" msprop:Generator_UserColumnName="UserStamp" msprop:Generator_ColumnPropNameInTable="UserStampColumn" msprop:Generator_ColumnPropNameInRow="UserStamp" msprop:Generator_ColumnVarNameInTable="columnUserStamp" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="50" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
+              <xs:element name="SVC" msprop:Generator_UserColumnName="SVC" msprop:Generator_ColumnPropNameInTable="SVCColumn" msprop:Generator_ColumnPropNameInRow="SVC" msprop:Generator_ColumnVarNameInTable="columnSVC" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="50" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
+              <xs:element name="Price" msprop:Generator_UserColumnName="Price" msprop:Generator_ColumnPropNameInTable="PriceColumn" msprop:Generator_ColumnPropNameInRow="Price" msprop:Generator_ColumnVarNameInTable="columnPrice" type="xs:decimal" minOccurs="0" />
+              <xs:element name="Servicename" msprop:Generator_UserColumnName="Servicename" msprop:Generator_ColumnPropNameInTable="ServicenameColumn" msprop:Generator_ColumnPropNameInRow="Servicename" msprop:Generator_ColumnVarNameInTable="columnServicename" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="50" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
+              <xs:element name="Fname" msprop:Generator_UserColumnName="Fname" msprop:Generator_ColumnPropNameInTable="FnameColumn" msprop:Generator_ColumnPropNameInRow="Fname" msprop:Generator_ColumnVarNameInTable="columnFname" minOccurs="0">
                 <xs:simpleType>
                   <xs:restriction base="xs:string">
                     <xs:maxLength value="50" />
@@ -182,27 +349,10 @@ WHERE        (TransactionDate BETWEEN @dfrom AND @dto)</CommandText>
                   </xs:restriction>
                 </xs:simpleType>
               </xs:element>
-              <xs:element name="ContactNumber" msprop:Generator_UserColumnName="ContactNumber" msprop:Generator_ColumnPropNameInTable="ContactNumberColumn" msprop:Generator_ColumnPropNameInRow="ContactNumber" msprop:Generator_ColumnVarNameInTable="columnContactNumber" minOccurs="0">
-                <xs:simpleType>
-                  <xs:restriction base="xs:string">
-                    <xs:maxLength value="50" />
-                  </xs:restriction>
-                </xs:simpleType>
-              </xs:element>
-              <xs:element name="Userimage" msprop:Generator_UserColumnName="Userimage" msprop:Generator_ColumnPropNameInTable="UserimageColumn" msprop:Generator_ColumnPropNameInRow="Userimage" msprop:Generator_ColumnVarNameInTable="columnUserimage" type="xs:base64Binary" minOccurs="0" />
-              <xs:element name="QRcode" msprop:Generator_UserColumnName="QRcode" msprop:Generator_ColumnPropNameInTable="QRcodeColumn" msprop:Generator_ColumnPropNameInRow="QRcode" msprop:Generator_ColumnVarNameInTable="columnQRcode" type="xs:base64Binary" minOccurs="0" />
-              <xs:element name="User_stamp" msprop:Generator_UserColumnName="User_stamp" msprop:Generator_ColumnPropNameInTable="User_stampColumn" msprop:Generator_ColumnPropNameInRow="User_stamp" msprop:Generator_ColumnVarNameInTable="columnUser_stamp" minOccurs="0">
-                <xs:simpleType>
-                  <xs:restriction base="xs:string">
-                    <xs:maxLength value="50" />
-                  </xs:restriction>
-                </xs:simpleType>
-              </xs:element>
-              <xs:element name="Date_stamp" msprop:Generator_UserColumnName="Date_stamp" msprop:Generator_ColumnPropNameInTable="Date_stampColumn" msprop:Generator_ColumnPropNameInRow="Date_stamp" msprop:Generator_ColumnVarNameInTable="columnDate_stamp" type="xs:dateTime" minOccurs="0" />
             </xs:sequence>
           </xs:complexType>
         </xs:element>
-        <xs:element name="DataTable1" msprop:Generator_RowEvHandlerName="DataTable1RowChangeEventHandler" msprop:Generator_RowDeletedName="DataTable1RowDeleted" msprop:Generator_RowDeletingName="DataTable1RowDeleting" msprop:Generator_RowEvArgName="DataTable1RowChangeEvent" msprop:Generator_TablePropName="DataTable1" msprop:Generator_RowChangedName="DataTable1RowChanged" msprop:Generator_RowChangingName="DataTable1RowChanging" msprop:Generator_TableClassName="DataTable1DataTable" msprop:Generator_RowClassName="DataTable1Row" msprop:Generator_TableVarName="tableDataTable1" msprop:Generator_UserTableName="DataTable1">
+        <xs:element name="DataTable2" msprop:Generator_RowEvHandlerName="DataTable2RowChangeEventHandler" msprop:Generator_RowDeletedName="DataTable2RowDeleted" msprop:Generator_RowDeletingName="DataTable2RowDeleting" msprop:Generator_RowEvArgName="DataTable2RowChangeEvent" msprop:Generator_TablePropName="DataTable2" msprop:Generator_RowChangedName="DataTable2RowChanged" msprop:Generator_RowChangingName="DataTable2RowChanging" msprop:Generator_TableClassName="DataTable2DataTable" msprop:Generator_RowClassName="DataTable2Row" msprop:Generator_TableVarName="tableDataTable2" msprop:Generator_UserTableName="DataTable2">
           <xs:complexType>
             <xs:sequence>
               <xs:element name="TransactionNumber" msprop:Generator_ColumnPropNameInRow="TransactionNumber" msprop:Generator_ColumnPropNameInTable="TransactionNumberColumn" msprop:Generator_ColumnVarNameInTable="columnTransactionNumber" msprop:Generator_UserColumnName="TransactionNumber" minOccurs="0">
@@ -212,80 +362,7 @@ WHERE        (TransactionDate BETWEEN @dfrom AND @dto)</CommandText>
                   </xs:restriction>
                 </xs:simpleType>
               </xs:element>
-              <xs:element name="CID" msprop:Generator_ColumnPropNameInRow="CID" msprop:Generator_ColumnPropNameInTable="CIDColumn" msprop:Generator_ColumnVarNameInTable="columnCID" msprop:Generator_UserColumnName="CID" minOccurs="0">
-                <xs:simpleType>
-                  <xs:restriction base="xs:string">
-                    <xs:maxLength value="50" />
-                  </xs:restriction>
-                </xs:simpleType>
-              </xs:element>
-              <xs:element name="TotalAmount" msprop:Generator_ColumnPropNameInRow="TotalAmount" msprop:Generator_ColumnPropNameInTable="TotalAmountColumn" msprop:Generator_ColumnVarNameInTable="columnTotalAmount" msprop:Generator_UserColumnName="TotalAmount" type="xs:decimal" minOccurs="0" />
-              <xs:element name="AmountReceived" msprop:Generator_ColumnPropNameInRow="AmountReceived" msprop:Generator_ColumnPropNameInTable="AmountReceivedColumn" msprop:Generator_ColumnVarNameInTable="columnAmountReceived" msprop:Generator_UserColumnName="AmountReceived" type="xs:decimal" minOccurs="0" />
-              <xs:element name="Change" msprop:Generator_ColumnPropNameInRow="Change" msprop:Generator_ColumnPropNameInTable="ChangeColumn" msprop:Generator_ColumnVarNameInTable="columnChange" msprop:Generator_UserColumnName="Change" type="xs:decimal" minOccurs="0" />
-              <xs:element name="TransactionDate" msprop:Generator_ColumnPropNameInRow="TransactionDate" msprop:Generator_ColumnPropNameInTable="TransactionDateColumn" msprop:Generator_ColumnVarNameInTable="columnTransactionDate" msprop:Generator_UserColumnName="TransactionDate" type="xs:dateTime" minOccurs="0" />
-              <xs:element name="UserStamp" msprop:Generator_ColumnPropNameInRow="UserStamp" msprop:Generator_ColumnPropNameInTable="UserStampColumn" msprop:Generator_ColumnVarNameInTable="columnUserStamp" msprop:Generator_UserColumnName="UserStamp" minOccurs="0">
-                <xs:simpleType>
-                  <xs:restriction base="xs:string">
-                    <xs:maxLength value="50" />
-                  </xs:restriction>
-                </xs:simpleType>
-              </xs:element>
-              <xs:element name="SVC" msprop:Generator_ColumnPropNameInRow="SVC" msprop:Generator_ColumnPropNameInTable="SVCColumn" msprop:Generator_ColumnVarNameInTable="columnSVC" msprop:Generator_UserColumnName="SVC" minOccurs="0">
-                <xs:simpleType>
-                  <xs:restriction base="xs:string">
-                    <xs:maxLength value="50" />
-                  </xs:restriction>
-                </xs:simpleType>
-              </xs:element>
-              <xs:element name="Price" msprop:Generator_ColumnPropNameInRow="Price" msprop:Generator_ColumnPropNameInTable="PriceColumn" msprop:Generator_ColumnVarNameInTable="columnPrice" msprop:Generator_UserColumnName="Price" type="xs:decimal" minOccurs="0" />
-              <xs:element name="Servicename" msprop:Generator_ColumnPropNameInRow="Servicename" msprop:Generator_ColumnPropNameInTable="ServicenameColumn" msprop:Generator_ColumnVarNameInTable="columnServicename" msprop:Generator_UserColumnName="Servicename" minOccurs="0">
-                <xs:simpleType>
-                  <xs:restriction base="xs:string">
-                    <xs:maxLength value="50" />
-                  </xs:restriction>
-                </xs:simpleType>
-              </xs:element>
-              <xs:element name="Fname" msprop:Generator_ColumnPropNameInRow="Fname" msprop:Generator_ColumnPropNameInTable="FnameColumn" msprop:Generator_ColumnVarNameInTable="columnFname" msprop:Generator_UserColumnName="Fname" minOccurs="0">
-                <xs:simpleType>
-                  <xs:restriction base="xs:string">
-                    <xs:maxLength value="50" />
-                  </xs:restriction>
-                </xs:simpleType>
-              </xs:element>
-              <xs:element name="Lname" msprop:Generator_ColumnPropNameInRow="Lname" msprop:Generator_ColumnPropNameInTable="LnameColumn" msprop:Generator_ColumnVarNameInTable="columnLname" msprop:Generator_UserColumnName="Lname" minOccurs="0">
-                <xs:simpleType>
-                  <xs:restriction base="xs:string">
-                    <xs:maxLength value="50" />
-                  </xs:restriction>
-                </xs:simpleType>
-              </xs:element>
-              <xs:element name="Extension" msprop:Generator_ColumnPropNameInRow="Extension" msprop:Generator_ColumnPropNameInTable="ExtensionColumn" msprop:Generator_ColumnVarNameInTable="columnExtension" msprop:Generator_UserColumnName="Extension" minOccurs="0">
-                <xs:simpleType>
-                  <xs:restriction base="xs:string">
-                    <xs:maxLength value="50" />
-                  </xs:restriction>
-                </xs:simpleType>
-              </xs:element>
-            </xs:sequence>
-          </xs:complexType>
-        </xs:element>
-        <xs:element name="Transaction_tbl" msprop:Generator_RowEvHandlerName="Transaction_tblRowChangeEventHandler" msprop:Generator_RowDeletedName="Transaction_tblRowDeleted" msprop:Generator_RowDeletingName="Transaction_tblRowDeleting" msprop:Generator_RowEvArgName="Transaction_tblRowChangeEvent" msprop:Generator_TablePropName="Transaction_tbl" msprop:Generator_RowChangedName="Transaction_tblRowChanged" msprop:Generator_RowChangingName="Transaction_tblRowChanging" msprop:Generator_TableClassName="Transaction_tblDataTable" msprop:Generator_RowClassName="Transaction_tblRow" msprop:Generator_TableVarName="tableTransaction_tbl" msprop:Generator_UserTableName="Transaction_tbl">
-          <xs:complexType>
-            <xs:sequence>
-              <xs:element name="TransactionNumber" msprop:Generator_ColumnPropNameInRow="TransactionNumber" msprop:Generator_ColumnPropNameInTable="TransactionNumberColumn" msprop:Generator_ColumnVarNameInTable="columnTransactionNumber" msprop:Generator_UserColumnName="TransactionNumber" minOccurs="0">
-                <xs:simpleType>
-                  <xs:restriction base="xs:string">
-                    <xs:maxLength value="50" />
-                  </xs:restriction>
-                </xs:simpleType>
-              </xs:element>
-              <xs:element name="CID" msprop:Generator_ColumnPropNameInRow="CID" msprop:Generator_ColumnPropNameInTable="CIDColumn" msprop:Generator_ColumnVarNameInTable="columnCID" msprop:Generator_UserColumnName="CID" minOccurs="0">
-                <xs:simpleType>
-                  <xs:restriction base="xs:string">
-                    <xs:maxLength value="50" />
-                  </xs:restriction>
-                </xs:simpleType>
-              </xs:element>
+              <xs:element name="ServiceDate" msprop:Generator_ColumnPropNameInRow="ServiceDate" msprop:Generator_ColumnPropNameInTable="ServiceDateColumn" msprop:Generator_ColumnVarNameInTable="columnServiceDate" msprop:Generator_UserColumnName="ServiceDate" type="xs:dateTime" minOccurs="0" />
               <xs:element name="StaffId" msprop:Generator_ColumnPropNameInRow="StaffId" msprop:Generator_ColumnPropNameInTable="StaffIdColumn" msprop:Generator_ColumnVarNameInTable="columnStaffId" msprop:Generator_UserColumnName="StaffId" minOccurs="0">
                 <xs:simpleType>
                   <xs:restriction base="xs:string">
@@ -293,19 +370,25 @@ WHERE        (TransactionDate BETWEEN @dfrom AND @dto)</CommandText>
                   </xs:restriction>
                 </xs:simpleType>
               </xs:element>
+              <xs:element name="StaffName" msdata:ReadOnly="true" msprop:Generator_ColumnPropNameInRow="StaffName" msprop:Generator_ColumnPropNameInTable="StaffNameColumn" msprop:Generator_ColumnVarNameInTable="columnStaffName" msprop:Generator_UserColumnName="StaffName" minOccurs="0">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:maxLength value="101" />
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
               <xs:element name="TotalService" msprop:Generator_ColumnPropNameInRow="TotalService" msprop:Generator_ColumnPropNameInTable="TotalServiceColumn" msprop:Generator_ColumnVarNameInTable="columnTotalService" msprop:Generator_UserColumnName="TotalService" type="xs:int" minOccurs="0" />
               <xs:element name="TotalAmount" msprop:Generator_ColumnPropNameInRow="TotalAmount" msprop:Generator_ColumnPropNameInTable="TotalAmountColumn" msprop:Generator_ColumnVarNameInTable="columnTotalAmount" msprop:Generator_UserColumnName="TotalAmount" type="xs:decimal" minOccurs="0" />
-              <xs:element name="AmountReceived" msprop:Generator_ColumnPropNameInRow="AmountReceived" msprop:Generator_ColumnPropNameInTable="AmountReceivedColumn" msprop:Generator_ColumnVarNameInTable="columnAmountReceived" msprop:Generator_UserColumnName="AmountReceived" type="xs:decimal" minOccurs="0" />
-              <xs:element name="Change" msprop:Generator_ColumnPropNameInRow="Change" msprop:Generator_ColumnPropNameInTable="ChangeColumn" msprop:Generator_ColumnVarNameInTable="columnChange" msprop:Generator_UserColumnName="Change" type="xs:decimal" minOccurs="0" />
               <xs:element name="NetAmount" msprop:Generator_ColumnPropNameInRow="NetAmount" msprop:Generator_ColumnPropNameInTable="NetAmountColumn" msprop:Generator_ColumnVarNameInTable="columnNetAmount" msprop:Generator_UserColumnName="NetAmount" type="xs:decimal" minOccurs="0" />
-              <xs:element name="TransactionDate" msprop:Generator_ColumnPropNameInRow="TransactionDate" msprop:Generator_ColumnPropNameInTable="TransactionDateColumn" msprop:Generator_ColumnVarNameInTable="columnTransactionDate" msprop:Generator_UserColumnName="TransactionDate" type="xs:dateTime" minOccurs="0" />
-              <xs:element name="UserStamp" msprop:Generator_ColumnPropNameInRow="UserStamp" msprop:Generator_ColumnPropNameInTable="UserStampColumn" msprop:Generator_ColumnVarNameInTable="columnUserStamp" msprop:Generator_UserColumnName="UserStamp" minOccurs="0">
+              <xs:element name="CommissionAmount" msprop:Generator_ColumnPropNameInRow="CommissionAmount" msprop:Generator_ColumnPropNameInTable="CommissionAmountColumn" msprop:Generator_ColumnVarNameInTable="columnCommissionAmount" msprop:Generator_UserColumnName="CommissionAmount" type="xs:decimal" minOccurs="0" />
+              <xs:element name="CommissionStatus" msprop:Generator_ColumnPropNameInRow="CommissionStatus" msprop:Generator_ColumnPropNameInTable="CommissionStatusColumn" msprop:Generator_ColumnVarNameInTable="columnCommissionStatus" msprop:Generator_UserColumnName="CommissionStatus" minOccurs="0">
                 <xs:simpleType>
                   <xs:restriction base="xs:string">
                     <xs:maxLength value="50" />
                   </xs:restriction>
                 </xs:simpleType>
               </xs:element>
+              <xs:element name="ReceiveDate" msprop:Generator_ColumnPropNameInRow="ReceiveDate" msprop:Generator_ColumnPropNameInTable="ReceiveDateColumn" msprop:Generator_ColumnVarNameInTable="columnReceiveDate" msprop:Generator_UserColumnName="ReceiveDate" type="xs:dateTime" minOccurs="0" />
             </xs:sequence>
           </xs:complexType>
         </xs:element>

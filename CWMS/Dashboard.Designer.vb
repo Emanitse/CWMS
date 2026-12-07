@@ -36,13 +36,15 @@ Partial Class Dashboard
         Me.Button5 = New System.Windows.Forms.Button()
         Me.Button6 = New System.Windows.Forms.Button()
         Me.Panel1 = New System.Windows.Forms.Panel()
+        Me.Button1 = New System.Windows.Forms.Button()
         Me.FlowLayoutPanel1 = New System.Windows.Forms.FlowLayoutPanel()
         Me.Button8 = New System.Windows.Forms.Button()
         Me.Button7 = New System.Windows.Forms.Button()
         Me.PictureBox3 = New System.Windows.Forms.PictureBox()
         Me.PictureBox1 = New System.Windows.Forms.PictureBox()
         Me.PictureBox2 = New System.Windows.Forms.PictureBox()
-        Me.Button1 = New System.Windows.Forms.Button()
+        Me.Button9 = New System.Windows.Forms.Button()
+        Me.Button10 = New System.Windows.Forms.Button()
         Me.Panel1.SuspendLayout()
         CType(Me.PictureBox3, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.PictureBox1, System.ComponentModel.ISupportInitialize).BeginInit()
@@ -167,7 +169,7 @@ Partial Class Dashboard
         'Button6
         '
         Me.Button6.BackgroundImageLayout = System.Windows.Forms.ImageLayout.None
-        Me.Button6.Location = New System.Drawing.Point(16, 499)
+        Me.Button6.Location = New System.Drawing.Point(16, 597)
         Me.Button6.Name = "Button6"
         Me.Button6.Size = New System.Drawing.Size(242, 43)
         Me.Button6.TabIndex = 6
@@ -186,6 +188,15 @@ Partial Class Dashboard
         Me.Panel1.Name = "Panel1"
         Me.Panel1.Size = New System.Drawing.Size(1642, 1068)
         Me.Panel1.TabIndex = 12
+        '
+        'Button1
+        '
+        Me.Button1.Location = New System.Drawing.Point(566, 5)
+        Me.Button1.Name = "Button1"
+        Me.Button1.Size = New System.Drawing.Size(545, 80)
+        Me.Button1.TabIndex = 2
+        Me.Button1.Text = "Generate QR"
+        Me.Button1.UseVisualStyleBackColor = True
         '
         'FlowLayoutPanel1
         '
@@ -250,14 +261,27 @@ Partial Class Dashboard
         Me.PictureBox2.TabIndex = 0
         Me.PictureBox2.TabStop = False
         '
-        'Button1
+        'Button9
         '
-        Me.Button1.Location = New System.Drawing.Point(566, 5)
-        Me.Button1.Name = "Button1"
-        Me.Button1.Size = New System.Drawing.Size(545, 80)
-        Me.Button1.TabIndex = 2
-        Me.Button1.Text = "Generate QR"
-        Me.Button1.UseVisualStyleBackColor = True
+        Me.Button9.BackgroundImageLayout = System.Windows.Forms.ImageLayout.None
+        Me.Button9.Location = New System.Drawing.Point(16, 499)
+        Me.Button9.Name = "Button9"
+        Me.Button9.Size = New System.Drawing.Size(242, 43)
+        Me.Button9.TabIndex = 14
+        Me.Button9.Text = "Generate Commission Report"
+        Me.Button9.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
+        Me.Button9.UseVisualStyleBackColor = True
+        '
+        'Button10
+        '
+        Me.Button10.BackgroundImageLayout = System.Windows.Forms.ImageLayout.None
+        Me.Button10.Location = New System.Drawing.Point(16, 548)
+        Me.Button10.Name = "Button10"
+        Me.Button10.Size = New System.Drawing.Size(242, 43)
+        Me.Button10.TabIndex = 15
+        Me.Button10.Text = "Process Commission"
+        Me.Button10.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
+        Me.Button10.UseVisualStyleBackColor = True
         '
         'Dashboard
         '
@@ -265,6 +289,8 @@ Partial Class Dashboard
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
         Me.BackColor = System.Drawing.Color.White
         Me.ClientSize = New System.Drawing.Size(1920, 1080)
+        Me.Controls.Add(Me.Button10)
+        Me.Controls.Add(Me.Button9)
         Me.Controls.Add(Me.Button7)
         Me.Controls.Add(Me.Button6)
         Me.Controls.Add(Me.Button5)
@@ -313,4 +339,6 @@ Partial Class Dashboard
     Friend WithEvents Button8 As Button
     Friend WithEvents FlowLayoutPanel1 As FlowLayoutPanel
     Friend WithEvents Button1 As Button
+    Friend WithEvents Button9 As Button
+    Friend WithEvents Button10 As Button
 End Class
