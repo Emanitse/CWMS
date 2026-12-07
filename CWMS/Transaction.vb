@@ -231,23 +231,27 @@ Public Class Transaction
 
     Sub readslotavailable()
         EnsureConnectionOpen()
+        Dim previousSelection As String = ComboBox1.Text.Trim()
         ComboBox1.Items.Clear()
+
         str = "SELECT Slot FROM Slot_tbl WHERE Status = 'Available' ORDER BY Slot ASC"
         Using cmdSlot As New SqlCommand(str, sqlconn)
             Using drSlot As SqlDataReader = cmdSlot.ExecuteReader()
-                If drSlot.HasRows Then
-                    While drSlot.Read()
-                        ComboBox1.Items.Add(drSlot("Slot").ToString())
-                    End While
-                Else
-                    ' Only allow Queue once no slots are Available
-                    ComboBox1.Items.Add("Queue")
-                End If
+                While drSlot.Read()
+                    ComboBox1.Items.Add(drSlot("Slot").ToString())
+                End While
             End Using
         End Using
 
-        If ComboBox1.Items.Count > 0 AndAlso ComboBox1.SelectedIndex < 0 Then
-            ComboBox1.SelectedIndex = 0
+        ' Keep Queue selectable by the user instead of hiding it while slots are open
+        ComboBox1.Items.Add("Queue")
+
+        ' Preserve user's prior choice if still present; otherwise leave unselected (-1) so user chooses
+        If Not String.IsNullOrWhiteSpace(previousSelection) AndAlso ComboBox1.Items.Contains(previousSelection) Then
+            ComboBox1.SelectedItem = previousSelection
+        Else
+            ComboBox1.SelectedIndex = -1
+            ComboBox1.Text = ""
         End If
     End Sub
 
@@ -439,9 +443,8 @@ Public Class Transaction
             MsgBox("Please select a vehicle first.", MsgBoxStyle.Exclamation, "No Vehicle Selected")
             Return
         End If
-
-        If String.IsNullOrWhiteSpace(ComboBox1.Text) Then
-            MsgBox("Please select slotnumber", MsgBoxStyle.Critical)
+        If String.IsNullOrWhiteSpace(ComboBox1.Text) OrElse ComboBox1.SelectedIndex < 0 Then
+            MsgBox("Please select a slot or Queue from the list.", MsgBoxStyle.Exclamation, "Slot Required")
             Return
         End If
 
@@ -450,9 +453,17 @@ Public Class Transaction
             Return
         End If
 
+        Dim chosenSlot As String = ComboBox1.Text.Trim()
+
         ' Refresh slot availability right at transaction time
         readslotavailable()
-        Dim isQueueSelected As Boolean = (ComboBox1.Text.Trim() = "Queue")
+        If Not ComboBox1.Items.Contains(chosenSlot) Then
+            MsgBox("The selected slot (" & chosenSlot & ") is no longer available. Please choose another slot.", MsgBoxStyle.Exclamation, "Slot Unavailable")
+            Return
+        End If
+        ComboBox1.SelectedItem = chosenSlot
+
+        Dim isQueueSelected As Boolean = (chosenSlot = "Queue")
         If isQueueSelected AndAlso HasAvailableSlots() Then
             MsgBox("Slots are still available. Please select an available slot instead of Queue.", MsgBoxStyle.Exclamation, "Slots Available")
             Return
