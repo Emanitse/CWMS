@@ -395,18 +395,42 @@ Public Class ServiceManagement
         End If
     End Sub
 
+    Private Sub EnsureServiceConnectionOpen()
+        If sqlconn Is Nothing Then
+            Connect()
+        ElseIf sqlconn.State = ConnectionState.Closed Then
+            sqlconn.Open()
+        End If
+    End Sub
+
     Sub readservices()
         Dim dgrid As DataGridView = CType(Panel1.Controls.Find("dgservice", True).FirstOrDefault(), DataGridView)
+        If dgrid Is Nothing Then Return
+
         dgrid.Rows.Clear()
-        str = "Select * from Service_tbl as S inner join Category_tbl as C on S.CAT = C.CAT"
-        cmd = New SqlClient.SqlCommand(str, sqlconn)
-        dr = cmd.ExecuteReader
-        While dr.Read
-            dgrid.Rows.Add(dr("SVC"), dr("Category"), dr("Servicename"), dr("v_type"), dr("v_small"), dr("v_medium"), dr("v_large"),
-                           dr("v_xtrlrg"))
-        End While
-        dr.Close()
-        cmd.Dispose()
+        EnsureServiceConnectionOpen()
+
+        Dim sql As String = "SELECT S.SVC, C.Category, S.Servicename, S.v_type, S.v_small, S.v_medium, S.v_large, S.v_xtrlrg " &
+                          "FROM Service_tbl AS S " &
+                          "INNER JOIN Category_tbl AS C ON S.CAT = C.CAT"
+
+        Using cmdLocal As New SqlCommand(sql, sqlconn)
+            cmdLocal.CommandTimeout = 30
+            Using drLocal As SqlDataReader = cmdLocal.ExecuteReader()
+                While drLocal.Read()
+                    dgrid.Rows.Add(
+                        drLocal("SVC"),
+                        drLocal("Category"),
+                        drLocal("Servicename"),
+                        drLocal("v_type"),
+                        drLocal("v_small"),
+                        drLocal("v_medium"),
+                        drLocal("v_large"),
+                        drLocal("v_xtrlrg")
+                    )
+                End While
+            End Using
+        End Using
     End Sub
 
     Private Sub addservice_Click(sender As Object, e As EventArgs)

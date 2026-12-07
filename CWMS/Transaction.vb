@@ -268,7 +268,14 @@ Public Class Transaction
               "SELECT S.Staffid, S.Fname, S.Lname, S.Extension, LL.T_stat " &
               "FROM LatestLogs AS LL " &
               "INNER JOIN Staff_Tbl AS S ON S.Staffid = LL.staff_id " &
-              "WHERE LL.rn = 1 AND LL.T_stat = 'IN'"
+              "WHERE LL.rn = 1 " &
+              "  AND LL.T_stat = 'IN' " &
+              "  AND NOT EXISTS ( " &
+              "      SELECT 1 " &
+              "      FROM Service_progress AS SP " &
+              "      WHERE SP.Staffid = S.Staffid " &
+              "        AND SP.Status IN ('On Progress', 'On going', 'On Queue') " &
+              "  )"
 
         Using cmdStaff As New SqlCommand(str, sqlconn)
             Using drStaff As SqlDataReader = cmdStaff.ExecuteReader()
@@ -284,7 +291,6 @@ Public Class Transaction
             End Using
         End Using
     End Sub
-
     Sub CreatetransactionNo()
         EnsureConnectionOpen()
         Dim dt As New DataTable
@@ -493,8 +499,6 @@ Public Class Transaction
             Else
                 saveprogress(selectedStaffId, ComboBox1.Text, "On Progress", vid)
             End If
-
-            updatestafflogstatus(selectedStaffId, "ON SLOT")
         Next
 
         For Each x As DataGridViewRow In DataGridView2.Rows

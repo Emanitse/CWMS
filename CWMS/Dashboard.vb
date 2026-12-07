@@ -8,6 +8,7 @@ Public Class Dashboard
     Private flowQueueList As FlowLayoutPanel
     Private allSlotsFull As Boolean = False
     Private currentBusinessDate As Date = Date.Today
+    Private isModalDialogOpen As Boolean = False
 
     Protected Overrides Sub OnShown(e As EventArgs)
         MyBase.OnShown(e)
@@ -185,6 +186,27 @@ Public Class Dashboard
         Time.Show()
         Dts.Show()
     End Sub
+    Private Function ShowLockedDialog(dlg As Form) As DialogResult
+        If isModalDialogOpen OrElse dlg Is Nothing OrElse dlg.IsDisposed Then
+            Return DialogResult.None
+        End If
+
+        isModalDialogOpen = True
+        Dim prevTopMost As Boolean = dlg.TopMost
+        Dim prevStartPos As FormStartPosition = dlg.StartPosition
+
+        Try
+            dlg.TopLevel = True
+            dlg.StartPosition = FormStartPosition.CenterParent
+            dlg.TopMost = True
+            dlg.BringToFront()
+            Return dlg.ShowDialog(Me)
+        Finally
+            dlg.TopMost = prevTopMost
+            dlg.StartPosition = prevStartPos
+            isModalDialogOpen = False
+        End Try
+    End Function
 
     ' Staff Logs Button
     Private Sub Button3_Click(sender As Object, e As EventArgs) Handles Button3.Click
@@ -239,8 +261,9 @@ Public Class Dashboard
         End If
     End Sub
 
+    ' Scan QR Button
     Private Sub Button8_Click(sender As Object, e As EventArgs) Handles Button8.Click
-        Scan.ShowDialog()
+        ShowLockedDialog(Scan)
     End Sub
 
     Private Sub FlowLayoutPanel1_Resize(sender As Object, e As EventArgs) Handles FlowLayoutPanel1.Resize
@@ -1017,8 +1040,12 @@ Public Class Dashboard
 
     End Sub
 
+    ' Generate QR Button
     Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
+        If isModalDialogOpen Then Return
+
         With Customer_add
+            .TopLevel = True
             .AutoNumber()
             .RecordNumber()
             .generateqrcode()
@@ -1026,7 +1053,8 @@ Public Class Dashboard
             .add_vhcl_registerbutton()
             .readvehicle()
         End With
-        Customer_add.ShowDialog()
+
+        ShowLockedDialog(Customer_add)
     End Sub
 
     ' Generate Commission Report Button
