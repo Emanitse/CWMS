@@ -227,12 +227,14 @@ Public Class ScanFingerPrint
                          End If
 
                          Dim matchFound As Boolean = False
+                         Dim staffStatus As String = ""
                          identifiedStaffId = ""
                          identifiedName = ""
 
-                         Dim matchSql As String = "SELECT F.Staff_id, S.Fname, S.Mname, S.Lname, S.Extension, F.FPrint " &
-                                                "FROM FingerPirnt_tbl F WITH (NOLOCK) " &
-                                                "INNER JOIN Staff_Tbl S WITH (NOLOCK) ON F.Staff_id = S.Staffid"
+                         ' Include S.Status and remove the Active filter so resigned staff can still be identified
+                         Dim matchSql As String = "SELECT F.Staff_id, S.Fname, S.Mname, S.Lname, S.Extension, S.Status, F.FPrint " &
+                                            "FROM FingerPirnt_tbl F WITH (NOLOCK) " &
+                                            "INNER JOIN Staff_Tbl S WITH (NOLOCK) ON F.Staff_id = S.Staffid"
 
                          Using cmdMatch As SqlCommand = CreateCommand(matchSql, CommandType.Text)
                              Using reader As SqlDataReader = cmdMatch.ExecuteReader()
@@ -244,12 +246,13 @@ Public Class ScanFingerPrint
                                      If AxZKFPEngX1.VerFingerFromStr(dbTemplateStr, liveTemplateStr, False, regChanged) Then
                                          matchFound = True
                                          identifiedStaffId = reader("Staff_id").ToString()
+                                         staffStatus = reader("Status").ToString().Trim()
                                          identifiedName = String.Join(" ", {
-                                             reader("Fname").ToString().Trim(),
-                                             reader("Mname").ToString().Trim(),
-                                             reader("Lname").ToString().Trim(),
-                                             reader("Extension").ToString().Trim()
-                                         }.Where(Function(part) Not String.IsNullOrWhiteSpace(part)))
+                                         reader("Fname").ToString().Trim(),
+                                         reader("Mname").ToString().Trim(),
+                                         reader("Lname").ToString().Trim(),
+                                         reader("Extension").ToString().Trim()
+                                     }.Where(Function(part) Not String.IsNullOrWhiteSpace(part)))
                                          Exit While
                                      End If
                                  End While
@@ -257,18 +260,28 @@ Public Class ScanFingerPrint
                          End Using
 
                          If matchFound Then
+                             ' Block time logging and warn if the employee is resigned
+                             If String.Equals(staffStatus, "Resigned", StringComparison.OrdinalIgnoreCase) OrElse
+                            String.Equals(staffStatus, "Resign", StringComparison.OrdinalIgnoreCase) Then
+                                 MessageBox.Show("This employee is resigned." & vbCrLf &
+                                             "Name: " & identifiedName & vbCrLf &
+                                             "Staff ID: " & identifiedStaffId,
+                                             "Employee Resigned", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                                 Return
+                             End If
+
                              checkstatus()
                              savetimelogs()
 
                              MessageBox.Show("Welcome back, " & identifiedName & vbCrLf &
-                                             "Staff ID: " & identifiedStaffId & vbCrLf &
-                                             "Status: " & status,
-                                             "Verification Successful", MessageBoxButtons.OK, MessageBoxIcon.Information)
+                                         "Staff ID: " & identifiedStaffId & vbCrLf &
+                                         "Status: " & status,
+                                         "Verification Successful", MessageBoxButtons.OK, MessageBoxIcon.Information)
 
                              Dim readall As String = "SELECT L.Rec, L.T_date, L.Timelog, L.T_stat, S.Staffid, S.Fname, S.Mname, S.Lname, S.Extension " &
-                                                    "FROM Emp_logs AS L WITH (NOLOCK) " &
-                                                    "INNER JOIN Staff_Tbl AS S WITH (NOLOCK) ON S.Staffid = L.staff_id " &
-                                                    "WHERE L.T_date = CAST(GETDATE() AS date)"
+                                                "FROM Emp_logs AS L WITH (NOLOCK) " &
+                                                "INNER JOIN Staff_Tbl AS S WITH (NOLOCK) ON S.Staffid = L.staff_id " &
+                                                "WHERE L.T_date = CAST(GETDATE() AS date)"
                              Staff_logs.readLogs(readall)
                          Else
                              MessageBox.Show("No matching fingerprint found. Please try again.", "Verification Failed", MessageBoxButtons.OK, MessageBoxIcon.Warning)
@@ -280,7 +293,6 @@ Public Class ScanFingerPrint
                      End Try
                  End Sub)
     End Sub
-
     Sub checkstatus()
         status = "IN"
         activeLogRec = ""

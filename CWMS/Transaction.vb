@@ -17,6 +17,7 @@ Public Class Transaction
     Private changeAmount As Decimal = 0D
     Private pymnt As String = ""
     Private blurOverlay As BlurOverlayForm
+    Private Const QueueUnassignedStaffId As String = "QUEUE"
 
     <DllImport("user32.dll", SetLastError:=True)>
     Private Shared Function SetWindowPos(hWnd As IntPtr,
@@ -270,6 +271,7 @@ Public Class Transaction
               "INNER JOIN Staff_Tbl AS S ON S.Staffid = LL.staff_id " &
               "WHERE LL.rn = 1 " &
               "  AND LL.T_stat = 'IN' " &
+              "  AND LOWER(LTRIM(RTRIM(ISNULL(S.Status, '')))) NOT IN ('resigned', 'resign') " &
               "  AND NOT EXISTS ( " &
               "      SELECT 1 " &
               "      FROM Service_progress AS SP " &
@@ -291,6 +293,7 @@ Public Class Transaction
             End Using
         End Using
     End Sub
+
     Sub CreatetransactionNo()
         EnsureConnectionOpen()
         Dim dt As New DataTable
@@ -444,6 +447,11 @@ Public Class Transaction
         End If
     End Sub
 
+    Sub computecommision()
+        netincome = currenttotal * 0.7D
+        commission = currenttotal * 0.3D
+    End Sub
+
     Private Sub Button3_Click(sender As Object, e As EventArgs) Handles Button3.Click
         If DataGridView1.CurrentRow Is Nothing Then
             MsgBox("Please select a vehicle first.", MsgBoxStyle.Exclamation, "No Vehicle Selected")
@@ -451,11 +459,6 @@ Public Class Transaction
         End If
         If String.IsNullOrWhiteSpace(ComboBox1.Text) OrElse ComboBox1.SelectedIndex < 0 Then
             MsgBox("Please select a slot or Queue from the list.", MsgBoxStyle.Exclamation, "Slot Required")
-            Return
-        End If
-
-        If DataGridView3.SelectedRows.Count = 0 Then
-            MsgBox("Please select a staff member.", MsgBoxStyle.Exclamation, "No Staff Selected")
             Return
         End If
 
@@ -475,6 +478,12 @@ Public Class Transaction
             Return
         End If
 
+        ' Require a staff member for direct slot assignment; allow Queue even when no staff are free
+        If Not isQueueSelected AndAlso DataGridView3.SelectedRows.Count = 0 Then
+            MsgBox("Please select a staff member.", MsgBoxStyle.Exclamation, "No Staff Selected")
+            Return
+        End If
+
         ' Ensure payment and change are up-to-date even if validated hasn't fired
         If amountReceived = 0D AndAlso Not String.IsNullOrWhiteSpace(TextBox4.Text) Then
             Dim parsedPay As Decimal = 0D
@@ -489,17 +498,23 @@ Public Class Transaction
         Dim vid As String = DataGridView1.Item(0, i).Value.ToString()
         computecommision()
 
-        For Each r As DataGridViewRow In DataGridView3.SelectedRows
-            Dim selectedStaffId As String = r.Cells(0).Value.ToString()
-            transaction(selectedStaffId)
-            savecommision(selectedStaffId)
+        If isQueueSelected AndAlso DataGridView3.SelectedRows.Count = 0 Then
+            ' Queued without staff; commission is recorded when assigned to a slot
+            transaction(QueueUnassignedStaffId)
+            saveprogress(QueueUnassignedStaffId, "Queue", "On Queue", vid)
+        Else
+            For Each r As DataGridViewRow In DataGridView3.SelectedRows
+                Dim selectedStaffId As String = r.Cells(0).Value.ToString()
+                transaction(selectedStaffId)
 
-            If isQueueSelected Then
-                saveprogress(selectedStaffId, "Queue", "On Queue", vid)
-            Else
-                saveprogress(selectedStaffId, ComboBox1.Text, "On Progress", vid)
-            End If
-        Next
+                If isQueueSelected Then
+                    saveprogress(selectedStaffId, "Queue", "On Queue", vid)
+                Else
+                    savecommision(selectedStaffId)
+                    saveprogress(selectedStaffId, ComboBox1.Text, "On Progress", vid)
+                End If
+            Next
+        End If
 
         For Each x As DataGridViewRow In DataGridView2.Rows
             treceipt(x.Cells(0).Value.ToString(), Convert.ToDecimal(x.Cells(2).Value))
@@ -518,11 +533,6 @@ Public Class Transaction
         If Application.OpenForms().OfType(Of Dashboard)().Any() Then
             Dashboard.loadslots()
         End If
-    End Sub
-
-    Sub computecommision()
-        netincome = currenttotal * 0.7D
-        commission = currenttotal * 0.3D
     End Sub
 
     Sub transaction(ByVal staffid As String)

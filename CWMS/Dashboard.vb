@@ -26,13 +26,27 @@ Public Class Dashboard
         End If
         Return MyBase.ProcessCmdKey(msg, keyData)
     End Function
-
+    Private Function IsQueueEntryUnassigned(ByVal entry As QueueEntryInfo) As Boolean
+        If entry Is Nothing Then Return True
+        Dim sid As String = If(entry.StaffId, "").Trim()
+        Return String.IsNullOrWhiteSpace(sid) OrElse
+               String.Equals(sid, "QUEUE", StringComparison.OrdinalIgnoreCase)
+    End Function
     Private Class QueueEntryInfo
         Public Property TRNumber As String
         Public Property VID As String
         Public Property StaffId As String
         Public Property PlateNumber As String
         Public Property StaffName As String
+    End Class
+
+    Private NotInheritable Class StaffChoiceItem
+        Public Property StaffId As String
+        Public Property DisplayText As String
+
+        Public Overrides Function ToString() As String
+            Return DisplayText
+        End Function
     End Class
 
     ' PictureBox round corners
@@ -186,6 +200,7 @@ Public Class Dashboard
         Time.Show()
         Dts.Show()
     End Sub
+
     Private Function ShowLockedDialog(dlg As Form) As DialogResult
         If isModalDialogOpen OrElse dlg Is Nothing OrElse dlg.IsDisposed Then
             Return DialogResult.None
@@ -422,7 +437,7 @@ Public Class Dashboard
                     }
 
                     Dim lblSub As New Label With {
-                        .Text = $"Staff: {If(String.IsNullOrWhiteSpace(entry.StaffName), "Unassigned", entry.StaffName)} ({entry.TRNumber})",
+                        .Text = $"Staff: {If(String.IsNullOrWhiteSpace(entry.StaffName) OrElse String.Equals(entry.StaffId, "QUEUE", StringComparison.OrdinalIgnoreCase), "Unassigned", entry.StaffName)} ({entry.TRNumber})",
                         .Font = New Font("Segoe UI", 8.5F, FontStyle.Regular),
                         .ForeColor = Color.DimGray,
                         .Location = New Point(8, 26),
@@ -467,18 +482,9 @@ Public Class Dashboard
             queuePanel.BackColor = Color.FromArgb(240, 245, 250)
         End If
     End Sub
-
-    Private Function GetFirstAvailableSlot() As String
-        EnsureConnectionOpen()
-        Dim sql As String = "SELECT TOP 1 Slot FROM slot_tbl WHERE Status = 'Available' ORDER BY Slot ASC"
-        Using cmd As New SqlCommand(sql, sqlconn)
-            Dim obj = cmd.ExecuteScalar()
-            If obj Is Nothing OrElse IsDBNull(obj) Then Return ""
-            Return obj.ToString().Trim()
-        End Using
-    End Function
-
-    Private Function ShowConfirmSlotDialog(ByVal plateDisplay As String, ByVal trNumber As String, ByVal targetSlot As String) As Boolean
+    Private Function ShowConfirmSlotDialog(ByVal plateDisplay As String,
+                                           ByVal trNumber As String,
+                                           ByVal targetSlot As String) As Boolean
         Using confirmDlg As New Form()
             confirmDlg.Text = "Confirm Slot Assignment"
             confirmDlg.Size = New Size(350, 175)
@@ -520,6 +526,144 @@ Public Class Dashboard
             Return (confirmDlg.ShowDialog(Me) = DialogResult.OK)
         End Using
     End Function
+    Private Function GetFirstAvailableSlot() As String
+        EnsureConnectionOpen()
+        Dim sql As String = "SELECT TOP 1 Slot FROM slot_tbl WHERE Status = 'Available' ORDER BY Slot ASC"
+        Using cmd As New SqlCommand(sql, sqlconn)
+            Dim obj = cmd.ExecuteScalar()
+            If obj Is Nothing OrElse IsDBNull(obj) Then Return ""
+            Return obj.ToString().Trim()
+        End Using
+    End Function
+
+    ''' <summary>
+    ''' Loads available staff today (latest log 'IN', not Resigned/Resign, and no active/queued job
+    ''' in Service_progress) and asks who will be assigned before moving a vehicle to the target slot.
+    ''' </summary>
+    Private Function PromptStaffForSlot(ByVal plateDisplay As String,
+                                       ByVal trNumber As String,
+                                       ByVal targetSlot As String,
+                                       Optional ByVal defaultStaffId As String = "") As String
+        EnsureConnectionOpen()
+
+        Dim availStaff As New List(Of StaffChoiceItem)()
+        Dim staffSql As String = "
+            WITH LatestLogs AS (
+                SELECT E.staff_id, E.T_stat,
+                       ROW_NUMBER() OVER (PARTITION BY E.staff_id ORDER BY E.Timelog DESC, E.Rec DESC) AS rn
+                FROM Emp_logs AS E
+                WHERE E.T_date = CAST(GETDATE() AS date)
+            )
+            SELECT S.Staffid, S.Fname, S.Lname, S.Extension
+            FROM LatestLogs AS LL
+            INNER JOIN Staff_Tbl AS S ON S.Staffid = LL.staff_id
+            WHERE LL.rn = 1
+              AND LL.T_stat = 'IN'
+              AND LOWER(LTRIM(RTRIM(ISNULL(S.Status, '')))) NOT IN ('resigned', 'resign')
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM Service_progress AS SP
+                  WHERE SP.Staffid = S.Staffid
+                    AND SP.Status IN ('On Progress', 'On going', 'On Queue')
+              )
+            ORDER BY S.Fname, S.Lname;"
+
+        Using cmd As New SqlCommand(staffSql, sqlconn)
+            Using reader As SqlDataReader = cmd.ExecuteReader()
+                While reader.Read()
+                    Dim sid As String = reader("Staffid").ToString().Trim()
+                    Dim fullName As String = String.Join(" ", {
+                        reader("Fname").ToString().Trim(),
+                        reader("Lname").ToString().Trim(),
+                        reader("Extension").ToString().Trim()
+                    }.Where(Function(p) Not String.IsNullOrWhiteSpace(p)))
+
+                    availStaff.Add(New StaffChoiceItem With {
+                        .StaffId = sid,
+                        .DisplayText = $"{sid} - {fullName}"
+                    })
+                End While
+            End Using
+        End Using
+
+        If availStaff.Count = 0 Then
+            MessageBox.Show("No available staff members right now.", "No Available Staff", MessageBoxButtons.OK, MessageBoxIcon.Exclamation)
+            Return Nothing
+        End If
+
+        Using dlg As New Form()
+            dlg.Text = "Assign Staff Before Slot"
+            dlg.Size = New Size(380, 215)
+            dlg.StartPosition = FormStartPosition.CenterParent
+            dlg.FormBorderStyle = FormBorderStyle.FixedDialog
+            dlg.MaximizeBox = False
+            dlg.MinimizeBox = False
+
+            Dim lblInfo As New Label With {
+                .Text = $"Vehicle [{plateDisplay}] (TR: {trNumber}) -> {targetSlot}",
+                .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold),
+                .Location = New Point(16, 14),
+                .Size = New Size(340, 22)
+            }
+
+            Dim lblPrompt As New Label With {
+                .Text = "Who will be the staff assigned to this slot?",
+                .Font = New Font("Segoe UI", 9.0F, FontStyle.Regular),
+                .Location = New Point(16, 38),
+                .Size = New Size(340, 22)
+            }
+
+            Dim cmbStaff As New ComboBox With {
+                .DropDownStyle = ComboBoxStyle.DropDownList,
+                .Font = New Font("Segoe UI", 9.5F, FontStyle.Regular),
+                .Location = New Point(16, 66),
+                .Size = New Size(336, 28)
+            }
+
+            For Each item In availStaff
+                cmbStaff.Items.Add(item)
+            Next
+
+            Dim matched = availStaff.FirstOrDefault(
+                Function(x) String.Equals(x.StaffId, defaultStaffId, StringComparison.OrdinalIgnoreCase))
+            If matched IsNot Nothing Then
+                cmbStaff.SelectedItem = matched
+            Else
+                cmbStaff.SelectedIndex = 0
+            End If
+
+            Dim btnConfirm As New System.Windows.Forms.Button With {
+                .Text = "Assign & Move",
+                .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold),
+                .Location = New Point(144, 122),
+                .Size = New Size(112, 32),
+                .BackColor = Color.FromArgb(185, 211, 238),
+                .DialogResult = DialogResult.OK
+            }
+
+            Dim btnCancel As New System.Windows.Forms.Button With {
+                .Text = "Cancel",
+                .Font = New Font("Segoe UI", 9.0F, FontStyle.Regular),
+                .Location = New Point(264, 122),
+                .Size = New Size(88, 32),
+                .DialogResult = DialogResult.Cancel
+            }
+
+            dlg.Controls.Add(lblInfo)
+            dlg.Controls.Add(lblPrompt)
+            dlg.Controls.Add(cmbStaff)
+            dlg.Controls.Add(btnConfirm)
+            dlg.Controls.Add(btnCancel)
+            dlg.AcceptButton = btnConfirm
+            dlg.CancelButton = btnCancel
+
+            If dlg.ShowDialog(Me) <> DialogResult.OK OrElse cmbStaff.SelectedItem Is Nothing Then
+                Return Nothing
+            End If
+
+            Return DirectCast(cmbStaff.SelectedItem, StaffChoiceItem).StaffId
+        End Using
+    End Function
 
     Private Sub QueueMoveToSlot_Click(sender As Object, e As EventArgs)
         Dim btn As System.Windows.Forms.Button = DirectCast(sender, System.Windows.Forms.Button)
@@ -532,21 +676,28 @@ Public Class Dashboard
         End If
 
         Dim plateDisplay As String = If(String.IsNullOrWhiteSpace(entry.PlateNumber), "VID " & entry.VID, entry.PlateNumber)
-        If ShowConfirmSlotDialog(plateDisplay, entry.TRNumber, targetSlot) Then
-            Try
-                AssignSpecificQueueEntryToSlot(entry, targetSlot)
-                loadslots()
 
-                If Application.OpenForms().OfType(Of Transaction)().Any() Then
-                    Transaction.readavailablestaff()
-                    Transaction.readslotavailable()
-                End If
-
-                MessageBox.Show($"{plateDisplay} has been moved to {targetSlot}.", "Assigned to Slot", MessageBoxButtons.OK, MessageBoxIcon.Information)
-            Catch ex As Exception
-                MessageBox.Show("Error moving queued customer to slot: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
-            End Try
+        If IsQueueEntryUnassigned(entry) Then
+            Dim chosenStaffId As String = PromptStaffForSlot(plateDisplay, entry.TRNumber, targetSlot)
+            If String.IsNullOrWhiteSpace(chosenStaffId) Then Return
+            entry.StaffId = chosenStaffId
+        Else
+            If Not ShowConfirmSlotDialog(plateDisplay, entry.TRNumber, targetSlot) Then Return
         End If
+
+        Try
+            AssignSpecificQueueEntryToSlot(entry, targetSlot)
+            loadslots()
+
+            If Application.OpenForms().OfType(Of Transaction)().Any() Then
+                Transaction.readavailablestaff()
+                Transaction.readslotavailable()
+            End If
+
+            MessageBox.Show($"{plateDisplay} has been moved to {targetSlot}.", "Assigned to Slot", MessageBoxButtons.OK, MessageBoxIcon.Information)
+        Catch ex As Exception
+            MessageBox.Show("Error moving queued customer to slot: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
     End Sub
 
     Private Sub AssignSpecificQueueEntryToSlot(ByVal entry As QueueEntryInfo, ByVal slotNumber As String)
@@ -554,17 +705,32 @@ Public Class Dashboard
 
         Dim sql As String = "
             UPDATE Service_progress
-            SET SlotNumber = @SlotNumber,
+            SET Staffid = @StaffId,
+                SlotNumber = @SlotNumber,
                 Status = 'On Progress'
             WHERE TRNumber = @TRNumber
               AND VID = @VID
               AND Status = 'On Queue';
 
+            UPDATE Transaction_tbl
+            SET StaffId = @StaffId
+            WHERE TransactionNumber = @TRNumber
+              AND (StaffId = 'QUEUE' OR StaffId IS NULL OR StaffId = '');
+
             UPDATE slot_tbl
             SET Status = 'Occupied'
             WHERE Slot = @SlotNumber;
 
-            IF @StaffId <> ''
+            IF NOT EXISTS (SELECT 1 FROM Commission_tbl WHERE TransactionNumber = @TRNumber AND Staffid = @StaffId)
+            BEGIN
+                INSERT INTO Commission_tbl (TransactionNumber, ServiceDate, Staffid, commission, status)
+                SELECT T.TransactionNumber, CAST(GETDATE() AS date), @StaffId,
+                       CAST(ISNULL(T.TotalAmount, 0) * 0.30 AS decimal(18,2)), 'Pending'
+                FROM Transaction_tbl AS T
+                WHERE T.TransactionNumber = @TRNumber;
+            END;
+
+            IF @StaffId <> '' AND @StaffId <> 'QUEUE'
             BEGIN
                 UPDATE E
                 SET T_stat = 'ON SLOT'
@@ -725,7 +891,7 @@ Public Class Dashboard
         End Using
 
         ' 4. Restore staff log status if assigned
-        If Not String.IsNullOrWhiteSpace(entry.StaffId) Then
+        If Not String.IsNullOrWhiteSpace(entry.StaffId) AndAlso Not String.Equals(entry.StaffId, "QUEUE", StringComparison.OrdinalIgnoreCase) Then
             Dim logSql As String = "
                 UPDATE E
                 SET T_stat = 'IN'
@@ -890,8 +1056,17 @@ Public Class Dashboard
                 Dim nextEntry As QueueEntryInfo = GetNextQueuedEntry()
                 If nextEntry IsNot Nothing Then
                     Dim plateDisplay As String = If(String.IsNullOrWhiteSpace(nextEntry.PlateNumber), "VID " & nextEntry.VID, nextEntry.PlateNumber)
-                    If ShowConfirmSlotDialog(plateDisplay, nextEntry.TRNumber, selectedSlot) Then
-                        AssignSpecificQueueEntryToSlot(nextEntry, selectedSlot)
+
+                    If IsQueueEntryUnassigned(nextEntry) Then
+                        Dim chosenStaffId As String = PromptStaffForSlot(plateDisplay, nextEntry.TRNumber, selectedSlot)
+                        If Not String.IsNullOrWhiteSpace(chosenStaffId) Then
+                            nextEntry.StaffId = chosenStaffId
+                            AssignSpecificQueueEntryToSlot(nextEntry, selectedSlot)
+                        End If
+                    Else
+                        If ShowConfirmSlotDialog(plateDisplay, nextEntry.TRNumber, selectedSlot) Then
+                            AssignSpecificQueueEntryToSlot(nextEntry, selectedSlot)
+                        End If
                     End If
                 End If
 
@@ -941,50 +1116,6 @@ Public Class Dashboard
 
         Return Nothing
     End Function
-
-    Private Sub PromoteNextQueuedToSlot(ByVal slotNumber As String)
-        EnsureConnectionOpen()
-
-        Dim promoteSql As String = "
-            ;WITH NextQueued AS (
-                SELECT TOP 1 TRNumber, VID, Staffid
-                FROM Service_progress
-                WHERE Status = 'On Queue'
-                ORDER BY TRNumber ASC
-            )
-            UPDATE SP
-            SET SP.SlotNumber = @SlotNumber,
-                SP.Status = 'On Progress'
-            FROM Service_progress AS SP
-            INNER JOIN NextQueued AS NQ
-                ON SP.TRNumber = NQ.TRNumber AND SP.VID = NQ.VID;
-
-            IF @@ROWCOUNT > 0
-            BEGIN
-                UPDATE slot_tbl
-                SET Status = 'Occupied'
-                WHERE Slot = @SlotNumber;
-
-                UPDATE E
-                SET T_stat = 'ON SLOT'
-                FROM Emp_logs AS E
-                INNER JOIN Service_progress AS SP ON SP.Staffid = E.staff_id
-                WHERE SP.SlotNumber = @SlotNumber
-                  AND SP.Status = 'On Progress'
-                  AND E.T_date = CAST(GETDATE() AS date)
-                  AND E.Rec = (
-                      SELECT TOP 1 Rec
-                      FROM Emp_logs
-                      WHERE staff_id = E.staff_id AND T_date = CAST(GETDATE() AS date)
-                      ORDER BY Rec DESC
-                  );
-            END;"
-
-        Using cmdPromote As New SqlCommand(promoteSql, sqlconn)
-            cmdPromote.Parameters.AddWithValue("@SlotNumber", slotNumber)
-            cmdPromote.ExecuteNonQuery()
-        End Using
-    End Sub
 
     Sub restorestafflog(ByVal slotnumber As String)
         EnsureConnectionOpen()
