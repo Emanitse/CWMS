@@ -182,6 +182,7 @@ Public Class Transaction
 
     Private Sub Transaction_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Connect()
+        EnsureStagedQueueTableExists()
         readvehicle()
         CreatetransactionNo()
         readavailablestaff()
@@ -221,6 +222,30 @@ Public Class Transaction
         End If
     End Sub
 
+    Private Sub EnsureStagedQueueTableExists()
+        EnsureConnectionOpen()
+        Dim sql As String = "
+            IF OBJECT_ID('dbo.Staged_Queue_Transactions', 'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.Staged_Queue_Transactions (
+                    TRNumber VARCHAR(50) NOT NULL PRIMARY KEY,
+                    VID VARCHAR(50) NOT NULL,
+                    CID VARCHAR(50) NOT NULL,
+                    TotalService INT NOT NULL,
+                    TotalAmount DECIMAL(18,2) NOT NULL,
+                    AmountReceived DECIMAL(18,2) NOT NULL,
+                    ChangeAmount DECIMAL(18,2) NOT NULL,
+                    NetAmount DECIMAL(18,2) NOT NULL,
+                    UserStamp VARCHAR(100) NULL,
+                    ServicesJson NVARCHAR(MAX) NOT NULL,
+                    CreatedAt DATETIME NOT NULL DEFAULT GETDATE()
+                );
+            END;"
+        Using cmd As New SqlCommand(sql, sqlconn)
+            cmd.ExecuteNonQuery()
+        End Using
+    End Sub
+
     Public Function HasAvailableSlots() As Boolean
         EnsureConnectionOpen()
         Dim checkSql As String = "SELECT COUNT(*) FROM Slot_tbl WHERE Status = 'Available'"
@@ -244,10 +269,9 @@ Public Class Transaction
             End Using
         End Using
 
-        ' Keep Queue selectable by the user instead of hiding it while slots are open
+        ' Keep Queue selectable by the user
         ComboBox1.Items.Add("Queue")
 
-        ' Preserve user's prior choice if still present; otherwise leave unselected (-1) so user chooses
         If Not String.IsNullOrWhiteSpace(previousSelection) AndAlso ComboBox1.Items.Contains(previousSelection) Then
             ComboBox1.SelectedItem = previousSelection
         Else
@@ -276,7 +300,7 @@ Public Class Transaction
               "      SELECT 1 " &
               "      FROM Service_progress AS SP " &
               "      WHERE SP.Staffid = S.Staffid " &
-              "        AND SP.Status IN ('On Progress', 'On going', 'On Queue') " &
+              "        AND SP.Status IN ('On Progress', 'On going', 'On Queue', 'Waiting') " &
               "  )"
 
         Using cmdStaff As New SqlCommand(str, sqlconn)
@@ -309,7 +333,6 @@ Public Class Transaction
         End If
     End Sub
 
-    ' Excludes vehicles that currently have an active progress/queue record in Service_progress
     Sub readvehicle()
         EnsureConnectionOpen()
         DataGridView1.Rows.Clear()
@@ -321,7 +344,7 @@ Public Class Transaction
               "      SELECT 1 " &
               "      FROM Service_progress AS SP " &
               "      WHERE SP.VID = V.rec " &
-              "        AND SP.Status IN ('On Progress', 'On going', 'On Queue') " &
+              "        AND SP.Status IN ('On Progress', 'On going', 'On Queue', 'Waiting') " &
               "  )"
 
         Using cmdVeh As New SqlCommand(str, sqlconn)
@@ -360,7 +383,6 @@ Public Class Transaction
     End Sub
 
     Private Sub DataGridView1_CellContentClick(sender As Object, e As DataGridViewCellEventArgs) Handles DataGridView1.CellContentClick
-        ' readpackages()
     End Sub
 
     Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
@@ -406,11 +428,9 @@ Public Class Transaction
     End Sub
 
     Private Sub DataGridView3_CellContentClick(sender As Object, e As DataGridViewCellEventArgs) Handles DataGridView3.CellContentClick
-
     End Sub
 
     Private Sub ComboBox1_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ComboBox1.SelectedIndexChanged
-
     End Sub
 
     Private Sub Button4_Click(sender As Object, e As EventArgs) Handles Button4.Click
@@ -420,14 +440,13 @@ Public Class Transaction
     End Sub
 
     Private Sub TextBox4_TextChanged(sender As Object, e As EventArgs) Handles TextBox4.TextChanged
-
     End Sub
 
     Private Sub TextBox4_Validated(sender As Object, e As EventArgs) Handles TextBox4.Validated
         Dim tpriceVal As Decimal = currenttotal
         Dim payment As Decimal = 0D
 
-        If Not Decimal.TryParse(TextBox4.Text, NumberStyles.Any, CultureInfo.CurrentCulture, payment) Then
+        If Not Decimal.TryParse(TextBox4.Text, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.CurrentCulture, payment) Then
             payment = CDec(Val(TextBox4.Text))
         End If
 
@@ -435,7 +454,11 @@ Public Class Transaction
         pymnt = payment.ToString("N2")
         changeAmount = payment - tpriceVal
 
-        If changeAmount < 0D Then
+        If DataGridView2.Rows.Count = 0 OrElse tpriceVal <= 0D Then
+            changeAmount = 0D
+            Label15.Text = "0.00"
+            Button3.Enabled = False
+        ElseIf changeAmount < 0D Then
             changeAmount = 0D
             Label15.Text = "0.00"
             Button3.Enabled = False
@@ -457,6 +480,11 @@ Public Class Transaction
             MsgBox("Please select a vehicle first.", MsgBoxStyle.Exclamation, "No Vehicle Selected")
             Return
         End If
+        If DataGridView2.Rows.Count = 0 OrElse currenttotal <= 0D Then
+            Button3.Enabled = False
+            MsgBox("Please select at least one service before proceeding with the transaction.", MsgBoxStyle.Exclamation, "No Service Selected")
+            Return
+        End If
         If String.IsNullOrWhiteSpace(ComboBox1.Text) OrElse ComboBox1.SelectedIndex < 0 Then
             MsgBox("Please select a slot or Queue from the list.", MsgBoxStyle.Exclamation, "Slot Required")
             Return
@@ -473,21 +501,23 @@ Public Class Transaction
         ComboBox1.SelectedItem = chosenSlot
 
         Dim isQueueSelected As Boolean = (chosenSlot = "Queue")
-        If isQueueSelected AndAlso HasAvailableSlots() Then
-            MsgBox("Slots are still available. Please select an available slot instead of Queue.", MsgBoxStyle.Exclamation, "Slots Available")
+        Dim hasFreeStaffRows As Boolean = (DataGridView3.Rows.Count > 0)
+
+        ' Only block Queue when slots are open AND staff are available to take a slot
+        If isQueueSelected AndAlso HasAvailableSlots() AndAlso hasFreeStaffRows Then
+            MsgBox("Slots and available staff are ready. Please select an available slot and staff member instead of Queue.", MsgBoxStyle.Exclamation, "Slots & Staff Available")
             Return
         End If
 
-        ' Require a staff member for direct slot assignment; allow Queue even when no staff are free
-        If Not isQueueSelected AndAlso DataGridView3.SelectedRows.Count = 0 Then
+        ' Require selecting a staff member when available staff exist; allow selecting a slot or Queue without staff when none are available
+        If hasFreeStaffRows AndAlso DataGridView3.SelectedRows.Count = 0 Then
             MsgBox("Please select a staff member.", MsgBoxStyle.Exclamation, "No Staff Selected")
             Return
         End If
 
-        ' Ensure payment and change are up-to-date even if validated hasn't fired
         If amountReceived = 0D AndAlso Not String.IsNullOrWhiteSpace(TextBox4.Text) Then
             Dim parsedPay As Decimal = 0D
-            If Not Decimal.TryParse(TextBox4.Text, NumberStyles.Any, CultureInfo.CurrentCulture, parsedPay) Then
+            If Not Decimal.TryParse(TextBox4.Text, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.CurrentCulture, parsedPay) Then
                 parsedPay = CDec(Val(TextBox4.Text))
             End If
             amountReceived = parsedPay
@@ -496,43 +526,119 @@ Public Class Transaction
 
         Dim i As Integer = DataGridView1.CurrentRow.Index
         Dim vid As String = DataGridView1.Item(0, i).Value.ToString()
+        Dim plateNo As String = If(DataGridView1.Item(1, i).Value, "").ToString().Trim()
+        Dim currentTrNo As String = TextBox1.Text.Trim()
         computecommision()
 
-        If isQueueSelected AndAlso DataGridView3.SelectedRows.Count = 0 Then
-            ' Queued without staff; commission is recorded when assigned to a slot
-            transaction(QueueUnassignedStaffId)
-            saveprogress(QueueUnassignedStaffId, "Queue", "On Queue", vid)
+        ' Only write to Transaction_tbl, Transaction_receipt, and Commission_tbl when service starts in a slot with an assigned staff member
+        Dim startsServiceNow As Boolean = (Not isQueueSelected) AndAlso (DataGridView3.SelectedRows.Count > 0)
+        Dim placedInWaitingSlot As Boolean = False
+
+        If Not startsServiceNow Then
+            Dim stagedStaffId As String = If(DataGridView3.SelectedRows.Count > 0,
+                                              DataGridView3.SelectedRows(0).Cells(0).Value.ToString(),
+                                              QueueUnassignedStaffId)
+            savestagedtransaction(stagedStaffId, vid)
+
+            If isQueueSelected Then
+                saveprogress(stagedStaffId, "Queue", "On Queue", vid)
+            Else
+                saveprogress(stagedStaffId, chosenSlot, "Waiting", vid)
+                updateslot(chosenSlot)
+                placedInWaitingSlot = True
+            End If
         Else
             For Each r As DataGridViewRow In DataGridView3.SelectedRows
                 Dim selectedStaffId As String = r.Cells(0).Value.ToString()
                 transaction(selectedStaffId)
-
-                If isQueueSelected Then
-                    saveprogress(selectedStaffId, "Queue", "On Queue", vid)
-                Else
-                    savecommision(selectedStaffId)
-                    saveprogress(selectedStaffId, ComboBox1.Text, "On Progress", vid)
-                End If
+                savecommision(selectedStaffId)
+                saveprogress(selectedStaffId, chosenSlot, "On Progress", vid)
             Next
-        End If
 
-        For Each x As DataGridViewRow In DataGridView2.Rows
-            treceipt(x.Cells(0).Value.ToString(), Convert.ToDecimal(x.Cells(2).Value))
-        Next
+            For Each x As DataGridViewRow In DataGridView2.Rows
+                treceipt(x.Cells(0).Value.ToString(), Convert.ToDecimal(x.Cells(2).Value))
+            Next
 
-        If Not isQueueSelected Then
-            updateslot(ComboBox1.Text)
+            updateslot(chosenSlot)
         End If
 
         readslotavailable()
         readavailablestaff()
-        TransactionReceipt.ShowDialog()
+
+        ' Show receipt immediately only when service already started; queued/waiting jobs show receipt when service is done
+        If startsServiceNow Then
+            TransactionReceipt.ShowReceiptForTransaction(currentTrNo)
+        End If
+
         ResetTransactionInputs()
         CreatetransactionNo()
 
         If Application.OpenForms().OfType(Of Dashboard)().Any() Then
-            Dashboard.loadslots()
+            Dim dash As Dashboard = Application.OpenForms().OfType(Of Dashboard)().First()
+            dash.MarkWaitingTransactionAsNotified(currentTrNo)
+            dash.loadslots()
         End If
+
+        If placedInWaitingSlot Then
+            MessageBox.Show(
+                Me,
+                $"Vehicle [{If(String.IsNullOrWhiteSpace(plateNo), "Client", plateNo)}] (TR: {currentTrNo}) has been placed in {chosenSlot} and is Waiting for Staff.",
+                "Waiting for Staff",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information)
+            SyncBackdropZOrder()
+            Me.Activate()
+        End If
+    End Sub
+
+    Private Sub savestagedtransaction(ByVal staffid As String, ByVal vid As String)
+        EnsureConnectionOpen()
+        EnsureStagedQueueTableExists()
+        Dim totalServiceCount As Integer = Convert.ToInt32(Val(Label10.Text))
+
+        Dim svcLines As New List(Of String)()
+        For Each x As DataGridViewRow In DataGridView2.Rows
+            If x.IsNewRow Then Continue For
+            Dim svcCode As String = If(x.Cells(0).Value, "").ToString().Replace("|", "").Replace(";", "")
+            Dim svcPrice As Decimal = Convert.ToDecimal(x.Cells(2).Value)
+            svcLines.Add($"{svcCode}|{svcPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)}")
+        Next
+        Dim serializedServices As String = String.Join(";", svcLines)
+
+        Dim stageSql As String = "
+            IF EXISTS (SELECT 1 FROM Staged_Queue_Transactions WHERE TRNumber = @TRNumber)
+                UPDATE Staged_Queue_Transactions
+                SET VID = @VID,
+                    CID = @CID,
+                    TotalService = @TotalService,
+                    TotalAmount = @TotalAmount,
+                    AmountReceived = @AmountReceived,
+                    ChangeAmount = @ChangeAmount,
+                    NetAmount = @NetAmount,
+                    UserStamp = @UserStamp,
+                    ServicesJson = @ServicesJson
+                WHERE TRNumber = @TRNumber
+            ELSE
+                INSERT INTO Staged_Queue_Transactions
+                    (TRNumber, VID, CID, TotalService, TotalAmount, AmountReceived, ChangeAmount, NetAmount, UserStamp, ServicesJson)
+                VALUES
+                    (@TRNumber, @VID, @CID, @TotalService, @TotalAmount, @AmountReceived, @ChangeAmount, @NetAmount, @UserStamp, @ServicesJson);"
+
+        Using cmdStage As New SqlCommand(stageSql, sqlconn)
+            With cmdStage.Parameters
+                .AddWithValue("@TRNumber", TextBox1.Text)
+                .AddWithValue("@VID", vid)
+                .AddWithValue("@CID", TextBox2.Text)
+                .AddWithValue("@TotalService", totalServiceCount)
+                .AddWithValue("@TotalAmount", currenttotal)
+                .AddWithValue("@AmountReceived", amountReceived)
+                .AddWithValue("@ChangeAmount", changeAmount)
+                .AddWithValue("@NetAmount", netincome)
+                .AddWithValue("@UserStamp", If(Fname, ""))
+                .AddWithValue("@ServicesJson", serializedServices)
+            End With
+            cmdStage.ExecuteNonQuery()
+        End Using
     End Sub
 
     Sub transaction(ByVal staffid As String)
