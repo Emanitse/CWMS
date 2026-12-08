@@ -366,6 +366,26 @@ Public Class Staff_register
         End Using
     End Sub
 
+    Private Sub SetExtensionSelection(ByVal targetForm As Staff_add, ByVal rawExtension As Object)
+        If targetForm.cb_ext.Items.Count = 0 Then
+            targetForm.load_extensions()
+        End If
+
+        Dim extVal As String = If(rawExtension Is Nothing OrElse IsDBNull(rawExtension), "", rawExtension.ToString().Trim())
+        If extVal.Length = 0 Then
+            targetForm.cb_ext.SelectedIndex = 0
+            Return
+        End If
+
+        Dim idx As Integer = targetForm.cb_ext.FindStringExact(extVal)
+        If idx >= 0 Then
+            targetForm.cb_ext.SelectedIndex = idx
+        Else
+            targetForm.cb_ext.Items.Add(extVal)
+            targetForm.cb_ext.SelectedItem = extVal
+        End If
+    End Sub
+
     Private Sub DataGridView1_CellContentClick(sender As Object, e As DataGridViewCellEventArgs) Handles DataGridView1.CellContentClick
         If DataGridView1.CurrentRow Is Nothing OrElse e.RowIndex < 0 Then Return
         Dim i As Integer = DataGridView1.CurrentRow.Index
@@ -381,7 +401,7 @@ Public Class Staff_register
                     .txt_fname.Text = dr("Fname")
                     .txt_mname.Text = dr("Mname")
                     .txt_lname.Text = dr("Lname")
-                    .txt_ext.Text = dr("Extension")
+                    SetExtensionSelection(Staff_add, dr("Extension"))
                     .txt_address.Text = dr("Address")
                     .cb_position.Text = dr("Position")
                     .cb_status.Text = dr("Status")

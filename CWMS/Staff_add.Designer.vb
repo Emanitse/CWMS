@@ -34,7 +34,6 @@ Partial Class Staff_add
         Me.txt_address = New System.Windows.Forms.TextBox()
         Me.Label8 = New System.Windows.Forms.Label()
         Me.Label7 = New System.Windows.Forms.Label()
-        Me.txt_ext = New System.Windows.Forms.TextBox()
         Me.txt_lname = New System.Windows.Forms.TextBox()
         Me.Label6 = New System.Windows.Forms.Label()
         Me.txt_mname = New System.Windows.Forms.TextBox()
@@ -51,6 +50,7 @@ Partial Class Staff_add
         Me.Label3 = New System.Windows.Forms.Label()
         Me.Panel1 = New System.Windows.Forms.Panel()
         Me.btn_addfinger = New System.Windows.Forms.Button()
+        Me.cb_ext = New System.Windows.Forms.ComboBox()
         CType(Me.pb_empimage, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.DataGridView1, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.SuspendLayout()
@@ -158,13 +158,6 @@ Partial Class Staff_add
         Me.Label7.Size = New System.Drawing.Size(58, 13)
         Me.Label7.TabIndex = 39
         Me.Label7.Text = "Last Name"
-        '
-        'txt_ext
-        '
-        Me.txt_ext.Location = New System.Drawing.Point(197, 323)
-        Me.txt_ext.Name = "txt_ext"
-        Me.txt_ext.Size = New System.Drawing.Size(165, 20)
-        Me.txt_ext.TabIndex = 38
         '
         'txt_lname
         '
@@ -304,11 +297,20 @@ Partial Class Staff_add
         Me.btn_addfinger.Text = "Add Finger Print"
         Me.btn_addfinger.UseVisualStyleBackColor = False
         '
+        'cb_ext
+        '
+        Me.cb_ext.FormattingEnabled = True
+        Me.cb_ext.Location = New System.Drawing.Point(197, 323)
+        Me.cb_ext.Name = "cb_ext"
+        Me.cb_ext.Size = New System.Drawing.Size(121, 21)
+        Me.cb_ext.TabIndex = 60
+        '
         'Staff_add
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
         Me.ClientSize = New System.Drawing.Size(378, 741)
+        Me.Controls.Add(Me.cb_ext)
         Me.Controls.Add(Me.btn_addfinger)
         Me.Controls.Add(Me.Panel1)
         Me.Controls.Add(Me.DataGridView1)
@@ -327,7 +329,6 @@ Partial Class Staff_add
         Me.Controls.Add(Me.txt_address)
         Me.Controls.Add(Me.Label8)
         Me.Controls.Add(Me.Label7)
-        Me.Controls.Add(Me.txt_ext)
         Me.Controls.Add(Me.txt_lname)
         Me.Controls.Add(Me.Label6)
         Me.Controls.Add(Me.txt_mname)
@@ -359,7 +360,6 @@ Partial Class Staff_add
     Friend WithEvents txt_address As TextBox
     Friend WithEvents Label8 As Label
     Friend WithEvents Label7 As Label
-    Friend WithEvents txt_ext As TextBox
     Friend WithEvents txt_lname As TextBox
     Friend WithEvents Label6 As Label
     Friend WithEvents txt_mname As TextBox
@@ -375,4 +375,5 @@ Partial Class Staff_add
     Friend WithEvents Label3 As Label
     Friend WithEvents Panel1 As Panel
     Friend WithEvents btn_addfinger As Button
+    Friend WithEvents cb_ext As ComboBox
 End Class

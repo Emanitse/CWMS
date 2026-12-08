@@ -320,7 +320,7 @@ Public Class Customer_Manager
                                 .TextBox2.Text = reader("Fname").ToString()
                                 .TextBox3.Text = reader("Mname").ToString()
                                 .TextBox4.Text = reader("Lname").ToString()
-                                .TextBox5.Text = reader("Extension").ToString()
+                                .cb_ext.Text = reader("Extension").ToString()
                                 .TextBox10.Text = reader("ContactNumber").ToString()
 
                                 If Not IsDBNull(reader("QRcode")) Then

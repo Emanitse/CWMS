@@ -31,7 +31,6 @@ Partial Class Customer_add
         Me.TextBox4 = New System.Windows.Forms.TextBox()
         Me.Label4 = New System.Windows.Forms.Label()
         Me.Label5 = New System.Windows.Forms.Label()
-        Me.TextBox5 = New System.Windows.Forms.TextBox()
         Me.GroupBox1 = New System.Windows.Forms.GroupBox()
         Me.Panel2 = New System.Windows.Forms.Panel()
         Me.Label11 = New System.Windows.Forms.Label()
@@ -58,6 +57,7 @@ Partial Class Customer_add
         Me.Button1 = New System.Windows.Forms.Button()
         Me.Label13 = New System.Windows.Forms.Label()
         Me.TextBox10 = New System.Windows.Forms.TextBox()
+        Me.cb_ext = New System.Windows.Forms.ComboBox()
         Me.GroupBox1.SuspendLayout()
         CType(Me.DataGridView1, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.PictureBox1, System.ComponentModel.ISupportInitialize).BeginInit()
@@ -136,13 +136,6 @@ Partial Class Customer_add
         Me.Label5.Size = New System.Drawing.Size(53, 13)
         Me.Label5.TabIndex = 7
         Me.Label5.Text = "Extension"
-        '
-        'TextBox5
-        '
-        Me.TextBox5.Location = New System.Drawing.Point(243, 88)
-        Me.TextBox5.Name = "TextBox5"
-        Me.TextBox5.Size = New System.Drawing.Size(159, 20)
-        Me.TextBox5.TabIndex = 4
         '
         'GroupBox1
         '
@@ -378,11 +371,20 @@ Partial Class Customer_add
         Me.TextBox10.Size = New System.Drawing.Size(183, 20)
         Me.TextBox10.TabIndex = 5
         '
+        'cb_ext
+        '
+        Me.cb_ext.FormattingEnabled = True
+        Me.cb_ext.Location = New System.Drawing.Point(243, 88)
+        Me.cb_ext.Name = "cb_ext"
+        Me.cb_ext.Size = New System.Drawing.Size(121, 21)
+        Me.cb_ext.TabIndex = 19
+        '
         'Customer_add
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
         Me.ClientSize = New System.Drawing.Size(1162, 544)
+        Me.Controls.Add(Me.cb_ext)
         Me.Controls.Add(Me.TextBox10)
         Me.Controls.Add(Me.Label13)
         Me.Controls.Add(Me.Button1)
@@ -390,7 +392,6 @@ Partial Class Customer_add
         Me.Controls.Add(Me.Label12)
         Me.Controls.Add(Me.DataGridView1)
         Me.Controls.Add(Me.GroupBox1)
-        Me.Controls.Add(Me.TextBox5)
         Me.Controls.Add(Me.TextBox4)
         Me.Controls.Add(Me.Label5)
         Me.Controls.Add(Me.Label4)
@@ -423,7 +424,6 @@ Partial Class Customer_add
     Friend WithEvents TextBox4 As TextBox
     Friend WithEvents Label4 As Label
     Friend WithEvents Label5 As Label
-    Friend WithEvents TextBox5 As TextBox
     Friend WithEvents GroupBox1 As GroupBox
     Friend WithEvents DataGridView1 As DataGridView
     Friend WithEvents Label9 As Label
@@ -449,4 +449,5 @@ Partial Class Customer_add
     Friend WithEvents Column3 As DataGridViewTextBoxColumn
     Friend WithEvents Column5 As DataGridViewButtonColumn
     Friend WithEvents Column6 As DataGridViewButtonColumn
+    Friend WithEvents cb_ext As ComboBox
 End Class

@@ -5,11 +5,29 @@ Public Class Staff_add
     Private isEditMode As Boolean = False
     Private isFormattingText As Boolean = False
 
+    ' Minimum and Maximum character limits for registration fields
+    Private Const MinEmpIdLength As Integer = 4
+    Private Const MaxEmpIdLength As Integer = 20
+
     Private Const MinFirstNameLength As Integer = 2
+    Private Const MaxFirstNameLength As Integer = 50
+
     Private Const MinMiddleNameLength As Integer = 1
+    Private Const MaxMiddleNameLength As Integer = 50
+
     Private Const MinLastNameLength As Integer = 2
+    Private Const MaxLastNameLength As Integer = 50
+
     Private Const MinAddressLength As Integer = 8
-    Private Const MinExtensionLength As Integer = 2
+    Private Const MaxAddressLength As Integer = 255
+
+    Private Sub ConfigureTextBoxLimits()
+        Txt_EmpID.MaxLength = MaxEmpIdLength
+        txt_fname.MaxLength = MaxFirstNameLength
+        txt_mname.MaxLength = MaxMiddleNameLength
+        txt_lname.MaxLength = MaxLastNameLength
+        txt_address.MaxLength = MaxAddressLength
+    End Sub
 
     Private Function CapitalizeWords(ByVal input As String) As String
         If String.IsNullOrEmpty(input) Then Return input
@@ -40,12 +58,12 @@ Public Class Staff_add
         If Char.IsControl(ch) Then Return True
 
         Select Case mode
+            Case "EmpID"
+                Return Char.IsLetterOrDigit(ch) OrElse ch = "-"c OrElse ch = "_"c
             Case "Name"
                 Return Char.IsLetter(ch) OrElse ch = " "c OrElse ch = "-"c OrElse ch = "'"c
             Case "LastName"
                 Return Char.IsLetter(ch) OrElse ch = " "c OrElse ch = "-"c OrElse ch = "'"c OrElse ch = "."c
-            Case "Extension"
-                Return Char.IsLetter(ch) OrElse ch = "."c
             Case "Address"
                 Return Char.IsLetterOrDigit(ch) OrElse ch = " "c OrElse ch = "#"c OrElse ch = "."c OrElse ch = "-"c OrElse ch = "/"c OrElse ch = ","c
             Case Else
@@ -59,7 +77,7 @@ Public Class Staff_add
         End If
     End Sub
 
-    Private Sub SanitizeAndFormatTextBox(ByVal tb As TextBox, ByVal mode As String, ByVal capitalizeFirstLetters As Boolean)
+    Private Sub SanitizeAndFormatTextBox(ByVal tb As TextBox, ByVal mode As String, ByVal capitalizeFirstLetters As Boolean, Optional ByVal maxLength As Integer = Integer.MaxValue)
         If isFormattingText OrElse tb Is Nothing Then Return
 
         Dim original As String = tb.Text
@@ -76,6 +94,10 @@ Public Class Staff_add
             cleaned = CapitalizeWords(cleaned)
         End If
 
+        If maxLength > 0 AndAlso cleaned.Length > maxLength Then
+            cleaned = cleaned.Substring(0, maxLength)
+        End If
+
         If cleaned <> original Then
             isFormattingText = True
             Try
@@ -88,12 +110,20 @@ Public Class Staff_add
         End If
     End Sub
 
+    Private Sub Txt_EmpID_KeyPress(sender As Object, e As KeyPressEventArgs) Handles Txt_EmpID.KeyPress
+        HandleRestrictedKeyPress(e, "EmpID")
+    End Sub
+
+    Private Sub Txt_EmpID_TextChanged(sender As Object, e As EventArgs) Handles Txt_EmpID.TextChanged
+        SanitizeAndFormatTextBox(Txt_EmpID, "EmpID", False, MaxEmpIdLength)
+    End Sub
+
     Private Sub txt_fname_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txt_fname.KeyPress
         HandleRestrictedKeyPress(e, "Name")
     End Sub
 
     Private Sub txt_fname_TextChanged(sender As Object, e As EventArgs) Handles txt_fname.TextChanged
-        SanitizeAndFormatTextBox(txt_fname, "Name", True)
+        SanitizeAndFormatTextBox(txt_fname, "Name", True, MaxFirstNameLength)
     End Sub
 
     Private Sub txt_mname_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txt_mname.KeyPress
@@ -101,7 +131,7 @@ Public Class Staff_add
     End Sub
 
     Private Sub txt_mname_TextChanged(sender As Object, e As EventArgs) Handles txt_mname.TextChanged
-        SanitizeAndFormatTextBox(txt_mname, "Name", True)
+        SanitizeAndFormatTextBox(txt_mname, "Name", True, MaxMiddleNameLength)
     End Sub
 
     Private Sub txt_lname_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txt_lname.KeyPress
@@ -109,15 +139,7 @@ Public Class Staff_add
     End Sub
 
     Private Sub txt_lname_TextChanged(sender As Object, e As EventArgs) Handles txt_lname.TextChanged
-        SanitizeAndFormatTextBox(txt_lname, "LastName", True)
-    End Sub
-
-    Private Sub txt_ext_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txt_ext.KeyPress
-        HandleRestrictedKeyPress(e, "Extension")
-    End Sub
-
-    Private Sub txt_ext_TextChanged(sender As Object, e As EventArgs) Handles txt_ext.TextChanged
-        SanitizeAndFormatTextBox(txt_ext, "Extension", True)
+        SanitizeAndFormatTextBox(txt_lname, "LastName", True, MaxLastNameLength)
     End Sub
 
     Private Sub txt_address_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txt_address.KeyPress
@@ -125,7 +147,7 @@ Public Class Staff_add
     End Sub
 
     Private Sub txt_address_TextChanged(sender As Object, e As EventArgs) Handles txt_address.TextChanged
-        SanitizeAndFormatTextBox(txt_address, "Address", True)
+        SanitizeAndFormatTextBox(txt_address, "Address", True, MaxAddressLength)
     End Sub
 
     Private Function IsValidAddress(ByVal rawAddress As String, ByRef errorMessage As String) As Boolean
@@ -133,6 +155,11 @@ Public Class Staff_add
 
         If address.Length < MinAddressLength Then
             errorMessage = $"Address must be at least {MinAddressLength} characters."
+            Return False
+        End If
+
+        If address.Length > MaxAddressLength Then
+            errorMessage = $"Address must not exceed {MaxAddressLength} characters."
             Return False
         End If
 
@@ -170,9 +197,33 @@ Public Class Staff_add
         Return True
     End Function
 
+    Sub load_extensions()
+        cb_ext.Items.Clear()
+        cb_ext.Items.AddRange(New Object() {
+            "",
+            "Jr.",
+            "Sr.",
+            "II",
+            "III",
+            "IV",
+            "V",
+            "VI",
+            "VII",
+            "VIII",
+            "IX",
+            "X",
+            "1st",
+            "2nd",
+            "3rd"
+        })
+        cb_ext.SelectedIndex = 0
+    End Sub
+
     Private Sub Staff_add_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        ConfigureTextBoxLimits()
         EnsureConnectionOpen()
         load_status()
+        load_extensions()
         cb_position.SelectedIndex = 0
         ' cb_status.SelectedIndex = 0
         'AutoNumber()
@@ -195,20 +246,23 @@ Public Class Staff_add
     End Function
 
     Private Function ValidateEmployeeInputs() As Boolean
-        SanitizeAndFormatTextBox(txt_fname, "Name", True)
-        SanitizeAndFormatTextBox(txt_mname, "Name", True)
-        SanitizeAndFormatTextBox(txt_lname, "LastName", True)
-        SanitizeAndFormatTextBox(txt_ext, "Extension", True)
-        txt_address.Text = System.Text.RegularExpressions.Regex.Replace(CapitalizeWords(txt_address.Text.Trim()), "\s+", " ")
-        SanitizeAndFormatTextBox(txt_address, "Address", True)
+        ConfigureTextBoxLimits()
 
+        SanitizeAndFormatTextBox(Txt_EmpID, "EmpID", False, MaxEmpIdLength)
+        SanitizeAndFormatTextBox(txt_fname, "Name", True, MaxFirstNameLength)
+        SanitizeAndFormatTextBox(txt_mname, "Name", True, MaxMiddleNameLength)
+        SanitizeAndFormatTextBox(txt_lname, "LastName", True, MaxLastNameLength)
+        txt_address.Text = System.Text.RegularExpressions.Regex.Replace(CapitalizeWords(txt_address.Text.Trim()), "\s+", " ")
+        SanitizeAndFormatTextBox(txt_address, "Address", True, MaxAddressLength)
+
+        Dim empId As String = Txt_EmpID.Text.Trim()
         Dim fname As String = txt_fname.Text.Trim()
         Dim mname As String = txt_mname.Text.Trim()
         Dim lname As String = txt_lname.Text.Trim()
-        Dim ext As String = txt_ext.Text.Trim()
         Dim address As String = txt_address.Text.Trim()
 
-        If String.IsNullOrWhiteSpace(fname) OrElse
+        If String.IsNullOrWhiteSpace(empId) OrElse
+           String.IsNullOrWhiteSpace(fname) OrElse
            String.IsNullOrWhiteSpace(mname) OrElse
            String.IsNullOrWhiteSpace(lname) OrElse
            String.IsNullOrWhiteSpace(address) Then
@@ -216,27 +270,27 @@ Public Class Staff_add
             Return False
         End If
 
-        If fname.Length < MinFirstNameLength Then
-            MsgBox($"First Name must be at least {MinFirstNameLength} characters.", MsgBoxStyle.Exclamation, "Invalid Input")
+        If empId.Length < MinEmpIdLength OrElse empId.Length > MaxEmpIdLength Then
+            MsgBox($"Employee ID must be between {MinEmpIdLength} and {MaxEmpIdLength} characters.", MsgBoxStyle.Exclamation, "Invalid Input")
+            Txt_EmpID.Focus()
+            Return False
+        End If
+
+        If fname.Length < MinFirstNameLength OrElse fname.Length > MaxFirstNameLength Then
+            MsgBox($"First Name must be between {MinFirstNameLength} and {MaxFirstNameLength} characters.", MsgBoxStyle.Exclamation, "Invalid Input")
             txt_fname.Focus()
             Return False
         End If
 
-        If mname.Length < MinMiddleNameLength Then
-            MsgBox($"Middle Name must be at least {MinMiddleNameLength} character.", MsgBoxStyle.Exclamation, "Invalid Input")
+        If mname.Length < MinMiddleNameLength OrElse mname.Length > MaxMiddleNameLength Then
+            MsgBox($"Middle Name must be between {MinMiddleNameLength} and {MaxMiddleNameLength} characters.", MsgBoxStyle.Exclamation, "Invalid Input")
             txt_mname.Focus()
             Return False
         End If
 
-        If lname.Length < MinLastNameLength Then
-            MsgBox($"Last Name must be at least {MinLastNameLength} characters.", MsgBoxStyle.Exclamation, "Invalid Input")
+        If lname.Length < MinLastNameLength OrElse lname.Length > MaxLastNameLength Then
+            MsgBox($"Last Name must be between {MinLastNameLength} and {MaxLastNameLength} characters.", MsgBoxStyle.Exclamation, "Invalid Input")
             txt_lname.Focus()
-            Return False
-        End If
-
-        If ext.Length > 0 AndAlso ext.Length < MinExtensionLength Then
-            MsgBox($"Ext. must be at least {MinExtensionLength} characters if provided.", MsgBoxStyle.Exclamation, "Invalid Input")
-            txt_ext.Focus()
             Return False
         End If
 
@@ -323,17 +377,33 @@ Public Class Staff_add
     Sub clearall()
         isFormattingText = True
         Try
+            Txt_EmpID.Clear()
             txt_fname.Clear()
             txt_mname.Clear()
             txt_lname.Clear()
-            txt_ext.Clear()
             txt_address.Clear()
         Finally
             isFormattingText = False
         End Try
 
-        cb_position.SelectedIndex = 0
-        cb_status.SelectedIndex = 0
+        If cb_ext.Items.Count = 0 Then
+            load_extensions()
+        End If
+        If cb_ext.Items.Count > 0 Then
+            cb_ext.SelectedIndex = 0
+        End If
+
+        If cb_position.Items.Count > 0 Then
+            cb_position.SelectedIndex = 0
+        End If
+
+        If cb_status.Items.Count = 0 Then
+            load_status()
+        End If
+        If cb_status.Items.Count > 0 Then
+            cb_status.SelectedIndex = 0
+        End If
+
         If pb_empimage.Image IsNot Nothing Then
             pb_empimage.Image.Dispose()
             pb_empimage.Image = Nothing
@@ -352,7 +422,7 @@ Public Class Staff_add
                 cmd.Parameters.Add("@Fname", SqlDbType.VarChar, 100).Value = txt_fname.Text.Trim()
                 cmd.Parameters.Add("@Mname", SqlDbType.VarChar, 100).Value = txt_mname.Text.Trim()
                 cmd.Parameters.Add("@Lname", SqlDbType.VarChar, 100).Value = txt_lname.Text.Trim()
-                cmd.Parameters.Add("@Extension", SqlDbType.VarChar, 50).Value = txt_ext.Text.Trim()
+                cmd.Parameters.Add("@Extension", SqlDbType.VarChar, 50).Value = cb_ext.Text.Trim()
                 cmd.Parameters.Add("@Address", SqlDbType.VarChar, 255).Value = txt_address.Text.Trim()
                 cmd.Parameters.Add("@Position", SqlDbType.VarChar, 100).Value = cb_position.Text
                 cmd.Parameters.Add("@Status", SqlDbType.VarChar, 50).Value = cb_status.Text
@@ -388,7 +458,7 @@ Public Class Staff_add
                     cmd.Parameters.Add("@Fname", SqlDbType.VarChar, 100).Value = txt_fname.Text.Trim()
                     cmd.Parameters.Add("@Mname", SqlDbType.VarChar, 100).Value = txt_mname.Text.Trim()
                     cmd.Parameters.Add("@Lname", SqlDbType.VarChar, 100).Value = txt_lname.Text.Trim()
-                    cmd.Parameters.Add("@Extension", SqlDbType.VarChar, 50).Value = txt_ext.Text.Trim()
+                    cmd.Parameters.Add("@Extension", SqlDbType.VarChar, 50).Value = cb_ext.Text.Trim()
                     cmd.Parameters.Add("@Address", SqlDbType.VarChar, 255).Value = txt_address.Text.Trim()
                     cmd.Parameters.Add("@Position", SqlDbType.VarChar, 100).Value = cb_position.Text
                     cmd.Parameters.Add("@Status", SqlDbType.VarChar, 50).Value = cb_status.Text
@@ -405,7 +475,7 @@ Public Class Staff_add
                     cmd.Parameters.Add("@Fname", SqlDbType.VarChar, 100).Value = txt_fname.Text.Trim()
                     cmd.Parameters.Add("@Mname", SqlDbType.VarChar, 100).Value = txt_mname.Text.Trim()
                     cmd.Parameters.Add("@Lname", SqlDbType.VarChar, 100).Value = txt_lname.Text.Trim()
-                    cmd.Parameters.Add("@Extension", SqlDbType.VarChar, 50).Value = txt_ext.Text.Trim()
+                    cmd.Parameters.Add("@Extension", SqlDbType.VarChar, 50).Value = cb_ext.Text.Trim()
                     cmd.Parameters.Add("@Address", SqlDbType.VarChar, 255).Value = txt_address.Text.Trim()
                     cmd.Parameters.Add("@Position", SqlDbType.VarChar, 100).Value = cb_position.Text
                     cmd.Parameters.Add("@Status", SqlDbType.VarChar, 50).Value = cb_status.Text
@@ -556,5 +626,9 @@ Public Class Staff_add
 
     Private Sub btn_addfinger_Click(sender As Object, e As EventArgs) Handles btn_addfinger.Click
         FingerprintScan.ShowDialog()
+    End Sub
+
+    Private Sub cb_ext_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cb_ext.SelectedIndexChanged
+
     End Sub
 End Class

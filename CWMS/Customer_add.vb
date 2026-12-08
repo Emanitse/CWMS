@@ -140,8 +140,6 @@ Public Class Customer_add
         Return Screen.FromRectangle(Me.Bounds).Bounds
     End Function
 
-
-
     Private Sub SyncBackdropZOrder()
         If blurOverlay IsNot Nothing AndAlso Not blurOverlay.IsDisposed AndAlso
            blurOverlay.IsHandleCreated AndAlso Me.IsHandleCreated Then
@@ -409,8 +407,6 @@ Public Class Customer_add
                 Return Char.IsLetter(ch) OrElse ch = " "c OrElse ch = "-"c OrElse ch = "'"c
             Case "LastName"
                 Return Char.IsLetter(ch) OrElse ch = " "c OrElse ch = "-"c OrElse ch = "'"c OrElse ch = "."c
-            Case "Extension"
-                Return Char.IsLetter(ch) OrElse ch = "."c
             Case "Model"
                 Return Char.IsLetterOrDigit(ch) OrElse ch = " "c OrElse ch = "-"c OrElse ch = "/"c
             Case "Color"
@@ -545,12 +541,11 @@ Public Class Customer_add
         ApplyCapitalizedFormatting(TextBox2, 30, fieldMode:="Name")
         ApplyCapitalizedFormatting(TextBox3, 25, fieldMode:="Name")
         ApplyCapitalizedFormatting(TextBox4, 30, fieldMode:="LastName")
-        ApplyCapitalizedFormatting(TextBox5, 6, allowRomanNumerals:=True, fieldMode:="Extension")
 
         Dim fname As String = TextBox2.Text.Trim()
         Dim mname As String = TextBox3.Text.Trim()
         Dim lname As String = TextBox4.Text.Trim()
-        Dim ext As String = TextBox5.Text.Trim()
+        Dim ext As String = If(cb_ext IsNot Nothing, cb_ext.Text.Trim(), String.Empty)
 
         If String.IsNullOrEmpty(fname) OrElse fname.Length < MinFirstNameLength Then
             MsgBox($"First name must be at least {MinFirstNameLength} letters.", MsgBoxStyle.Critical)
@@ -572,7 +567,7 @@ Public Class Customer_add
 
         If ext.Length > 0 AndAlso ext.Length < MinExtensionLength Then
             MsgBox($"Extension must be at least {MinExtensionLength} characters if provided.", MsgBoxStyle.Critical)
-            TextBox5.Focus()
+            cb_ext.Focus()
             Return False
         End If
 
@@ -621,7 +616,6 @@ Public Class Customer_add
         TextBox2.MaxLength = 30   ' First Name
         TextBox3.MaxLength = 25   ' Middle Name
         TextBox4.MaxLength = 30   ' Last Name
-        TextBox5.MaxLength = 6    ' Extension (e.g., Jr., Sr., III)
         TextBox10.MaxLength = 11  ' Contact Number (09XXXXXXXXX)
         TextBox8.MaxLength = 25   ' Vehicle Model
         TextBox9.MaxLength = 15   ' Vehicle Color
@@ -779,7 +773,6 @@ Public Class Customer_add
             TextBox2.Clear()
             TextBox3.Clear()
             TextBox4.Clear()
-            TextBox5.Clear()
             TextBox6.Clear()
             TextBox7.Clear()
             TextBox8.Clear()
@@ -789,8 +782,13 @@ Public Class Customer_add
             TextBox2.Enabled = True
             TextBox3.Enabled = True
             TextBox4.Enabled = True
-            TextBox5.Enabled = True
+            cb_ext.Enabled = True
             TextBox10.Enabled = True
+
+            load_extensions()
+            If cb_ext.Items.Count > 0 Then
+                cb_ext.SelectedIndex = 0
+            End If
 
             ComboBox1.SelectedIndex = -1
             ComboBox1.Text = String.Empty
@@ -821,6 +819,7 @@ Public Class Customer_add
     Private Sub Customer_add_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Connect()
         ConfigureTextBoxLimits()
+        load_extensions()
         EnsureContactPrefix()
         'AutoNumber()
         RecordNumber()
@@ -927,7 +926,9 @@ Public Class Customer_add
         TextBox2.Clear()
         TextBox3.Clear()
         TextBox4.Clear()
-        TextBox5.Clear()
+        If cb_ext.Items.Count > 0 Then
+            cb_ext.SelectedIndex = 0
+        End If
         isFormatting = True
         Try
             TextBox10.Text = "09"
@@ -1041,7 +1042,7 @@ Public Class Customer_add
             .AddWithValue("@Fname", TextBox2.Text)
             .AddWithValue("@Mname", TextBox3.Text)
             .AddWithValue("@Lname", TextBox4.Text)
-            .AddWithValue("@Extension", TextBox5.Text)
+            .AddWithValue("@Extension", cb_ext.Text.Trim())
             .AddWithValue("@ContactNumber", TextBox10.Text)
             .AddWithValue("@QRcode", qr.ToArray())
             .AddWithValue("@User_stamp", Fname.ToString)
@@ -1069,7 +1070,7 @@ Public Class Customer_add
             .AddWithValue("@Fname", TextBox2.Text)
             .AddWithValue("@Mname", TextBox3.Text)
             .AddWithValue("@Lname", TextBox4.Text)
-            .AddWithValue("@Extension", TextBox5.Text)
+            .AddWithValue("@Extension", cb_ext.Text.Trim())
             .AddWithValue("@ContactNumber", TextBox10.Text)
             .AddWithValue("@CID", TextBox1.Text)
         End With
@@ -1164,7 +1165,7 @@ Public Class Customer_add
             If dr("CID").ToString.Equals(TextBox1.Text) Then
                 existingid = True
             ElseIf dr("Fname").ToString.Equals(TextBox2.Text) And dr("Mname").ToString.Equals(TextBox3.Text) And dr("Lname").ToString.Equals(TextBox4.Text) And
-                     dr("Extension").ToString.Equals(TextBox5.Text) Then
+                     dr("Extension").ToString.Equals(cb_ext.Text.Trim()) Then
                 existingname = True
             End If
         End While
@@ -1195,7 +1196,7 @@ Public Class Customer_add
         TextBox2.Enabled = False
         TextBox3.Enabled = False
         TextBox4.Enabled = False
-        TextBox5.Enabled = False
+        cb_ext.Enabled = False
         TextBox10.Enabled = False
     End Sub
 
@@ -1203,7 +1204,9 @@ Public Class Customer_add
         TextBox2.Clear()
         TextBox3.Clear()
         TextBox4.Clear()
-        TextBox5.Clear()
+        If cb_ext.Items.Count > 0 Then
+            cb_ext.SelectedIndex = 0
+        End If
         isFormatting = True
         Try
             TextBox10.Text = "09"
@@ -1375,6 +1378,28 @@ Public Class Customer_add
         End If
     End Sub
 
+    Sub load_extensions()
+        cb_ext.Items.Clear()
+        cb_ext.Items.AddRange(New Object() {
+            "",
+            "Jr.",
+            "Sr.",
+            "II",
+            "III",
+            "IV",
+            "V",
+            "VI",
+            "VII",
+            "VIII",
+            "IX",
+            "X",
+            "1st",
+            "2nd",
+            "3rd"
+        })
+        cb_ext.SelectedIndex = 0
+    End Sub
+
     Private Sub ComboBox2_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ComboBox2.SelectedIndexChanged
 
     End Sub
@@ -1404,15 +1429,6 @@ Public Class Customer_add
 
     Private Sub TextBox4_TextChanged(sender As Object, e As EventArgs) Handles TextBox4.TextChanged
         ApplyCapitalizedFormatting(TextBox4, 30, fieldMode:="LastName")
-    End Sub
-
-    ' Extension (max 6 chars, capitalized / Roman numerals, letters and periods only)
-    Private Sub TextBox5_KeyPress(sender As Object, e As KeyPressEventArgs) Handles TextBox5.KeyPress
-        HandleFieldKeyPress(e, "Extension")
-    End Sub
-
-    Private Sub TextBox5_TextChanged(sender As Object, e As EventArgs) Handles TextBox5.TextChanged
-        ApplyCapitalizedFormatting(TextBox5, 6, allowRomanNumerals:=True, fieldMode:="Extension")
     End Sub
 
     ' Contact Number (always starts with 09, max 11 digits only)
@@ -1509,6 +1525,10 @@ Public Class Customer_add
     End Sub
 
     Private Sub Panel1_Paint(sender As Object, e As PaintEventArgs) Handles Panel1.Paint
+
+    End Sub
+
+    Private Sub ComboBox3_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cb_ext.SelectedIndexChanged
 
     End Sub
 End Class
