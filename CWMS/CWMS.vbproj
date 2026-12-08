@@ -111,6 +111,18 @@
     <Compile Include="Categorymanager.vb">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="CommissionStaff.Designer.vb">
+      <DependentUpon>CommissionStaff.vb</DependentUpon>
+    </Compile>
+    <Compile Include="CommissionStaff.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="commissionSummary.Designer.vb">
+      <DependentUpon>commissionSummary.vb</DependentUpon>
+    </Compile>
+    <Compile Include="commissionSummary.vb">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="CommissionSumRep.Designer.vb">
       <DependentUpon>CommissionSumRep.vb</DependentUpon>
     </Compile>
@@ -189,6 +201,12 @@
       <DependentUpon>GenTransaction.vb</DependentUpon>
     </Compile>
     <Compile Include="GenTransaction.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Payslip.Designer.vb">
+      <DependentUpon>Payslip.vb</DependentUpon>
+    </Compile>
+    <Compile Include="Payslip.vb">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="PrintID.Designer.vb">
@@ -297,10 +315,17 @@
     <EmbeddedResource Include="Categorymanager.resx">
       <DependentUpon>Categorymanager.vb</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="CommissionStaff.resx">
+      <DependentUpon>CommissionStaff.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="commissionSummary.resx">
+      <DependentUpon>commissionSummary.vb</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="CommissionSumRep.rdlc" />
     <EmbeddedResource Include="CommissionSumRep.resx">
       <DependentUpon>CommissionSumRep.vb</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="CommSummaryReport.rdlc" />
     <EmbeddedResource Include="Customer_add.resx">
       <DependentUpon>Customer_add.vb</DependentUpon>
     </EmbeddedResource>
@@ -344,9 +369,13 @@
       <CustomToolNamespace>My.Resources</CustomToolNamespace>
       <SubType>Designer</SubType>
     </EmbeddedResource>
+    <EmbeddedResource Include="Payslip.resx">
+      <DependentUpon>Payslip.vb</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="PrintID.resx">
       <DependentUpon>PrintID.vb</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="printPayslip.rdlc" />
     <EmbeddedResource Include="PrintReceipt.rdlc" />
     <EmbeddedResource Include="Scan.resx">
       <DependentUpon>Scan.vb</DependentUpon>

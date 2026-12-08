@@ -67,7 +67,6 @@ Partial Class Staff_add
         'cb_status
         '
         Me.cb_status.FormattingEnabled = True
-        Me.cb_status.Items.AddRange(New Object() {"Car Washer"})
         Me.cb_status.Location = New System.Drawing.Point(197, 401)
         Me.cb_status.Name = "cb_status"
         Me.cb_status.Size = New System.Drawing.Size(165, 21)

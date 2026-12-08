@@ -174,7 +174,7 @@ Public Class Staff_add
         EnsureConnectionOpen()
         load_status()
         cb_position.SelectedIndex = 0
-        cb_status.SelectedIndex = 0
+        ' cb_status.SelectedIndex = 0
         'AutoNumber()
         dtp_datestart.MaxDate = DateTime.Now
         readfingerprint()
@@ -291,7 +291,7 @@ Public Class Staff_add
         With cb_status
             .Items.Add("Active")
             .Items.Add("Resign")
-            .SelectedIndex = 0
+            ' .SelectedIndex = 0
         End With
     End Sub
 
