@@ -57,8 +57,8 @@ Namespace My
         <Global.System.Configuration.ApplicationScopedSettingAttribute(),  _
          Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
          Global.System.Configuration.SpecialSettingAttribute(Global.System.Configuration.SpecialSetting.ConnectionString),  _
-         Global.System.Configuration.DefaultSettingValueAttribute("Data Source=DESKTOP-GD6T9SD\SQLEXPRESS;Initial Catalog=db_CWMS;Integrated Securit"& _ 
-            "y=True;TrustServerCertificate=True")>  _
+         Global.System.Configuration.DefaultSettingValueAttribute("Data Source=localhost\SQLEXPRESS;Initial Catalog=db_CWMS;Integrated Security=True"& _ 
+            ";TrustServerCertificate=True")>  _
         Public ReadOnly Property db_CWMSConnectionString() As String
             Get
                 Return CType(Me("db_CWMSConnectionString"),String)

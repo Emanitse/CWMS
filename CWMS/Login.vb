@@ -1,4 +1,5 @@
 ﻿Imports System.IO
+Imports System.Security.Policy
 Imports System.Text.RegularExpressions
 
 Public Class Login
@@ -13,9 +14,30 @@ Public Class Login
 
 
 
+    Sub Auth()
+        If Userlevel = "Cashier" Then
+            With Dashboard
+                .Button7.Enabled = False
+                .Button3.Enabled = False
+                .Button2.Enabled = False
+                .Button5.Enabled = False
+                .Button10.Enabled = False
+
+            End With
+            With CommissionSumRep
+                .Button2.Visible = False
+                .Button3.Visible = False
+            End With
+        End If
+
+
+
+    End Sub
+
+
+
     'Username and Password 
     Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
-
         Dim resultat As Integer = 0
         Dim username As String = txtUsername.Text.Trim()
         Dim password As String = txtpassword.Text
@@ -43,7 +65,7 @@ Public Class Login
         dr = cmd.ExecuteReader
 
         While dr.Read
-            If dr("Username").ToString.Equals(txtUsername.Text) And dr("Password").ToString.Equals(txtpassword.Text) Then
+            If dr("Username").ToString.Equals(txtUsername.Text) And dr("Password").ToString.Equals(HashPassword(txtpassword.Text)) Then
                 resultat = 1
                 UserID = dr("UserID")
                 Fname = dr("Lname") + " "
@@ -57,6 +79,7 @@ Public Class Login
 
         If resultat = 1 Then
             MsgBox("Welcome " + Fname + "you are now logged in", MsgBoxStyle.Information, "Login Success")
+            Auth()
 
             With Dashboard
                 .Label1.Text = Fname
@@ -113,5 +136,7 @@ Public Class Login
         Connect()
     End Sub
 
+    Private Sub txtUsername_TextChanged(sender As Object, e As EventArgs) Handles txtUsername.TextChanged
 
+    End Sub
 End Class

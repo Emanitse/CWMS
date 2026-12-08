@@ -2189,4 +2189,8 @@ Public Class Dashboard
     Private Sub Button9_Click(sender As Object, e As EventArgs) Handles Button9.Click
         ShowChildFormInPanel(CommissionSumRep, Payment, GenTransaction, GenEmReport, GenComReport, Staff_logs, Customer_Manager, Staff_register, ServiceManagement, Start)
     End Sub
+
+    Private Sub Button10_Click(sender As Object, e As EventArgs) Handles Button10.Click
+        ShowChildFormInPanel(UserManagement, Staff_register, Payment, GenTransaction, GenEmReport, GenComReport, CommissionSumRep, Staff_logs, Start, Customer_Manager)
+    End Sub
 End Class

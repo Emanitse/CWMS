@@ -46,10 +46,12 @@ Public Class CommissionStaff
             CreateNewAutoNumber()
             AutoNumber()
             loadcommission()
+            CommissionSumRep.generatecommission()
         End If
     End Sub
     Sub updatecommission()
-        query = "Update Commission_tbl set Status = 'Received', ReceiveDate = CAST(GETDATE() as date) where staffid = '" & TextBox1.Text & "'"
+        query = "Update Commission_tbl set Status = 'Received', ReceiveDate = CAST(GETDATE() as date) where staffid = '" & TextBox1.Text & "' and 
+                ServiceDate Between '" & DateTimePicker1.Value & "' and '" & DateTimePicker2.Value & "'"
         cmd = New SqlCommand(query, sqlconn)
         cmd.ExecuteNonQuery()
         cmd.Dispose()

@@ -105,6 +105,12 @@
     <Import Include="System.Threading.Tasks" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="AddUser.Designer.vb">
+      <DependentUpon>AddUser.vb</DependentUpon>
+    </Compile>
+    <Compile Include="AddUser.vb">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Categorymanager.Designer.vb">
       <DependentUpon>Categorymanager.vb</DependentUpon>
     </Compile>
@@ -201,6 +207,12 @@
       <DependentUpon>GenTransaction.vb</DependentUpon>
     </Compile>
     <Compile Include="GenTransaction.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="PaymentHistory.Designer.vb">
+      <DependentUpon>PaymentHistory.vb</DependentUpon>
+    </Compile>
+    <Compile Include="PaymentHistory.vb">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Payslip.Designer.vb">
@@ -310,8 +322,17 @@
     <Compile Include="TransactionReceipt.vb">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="UserManagement.Designer.vb">
+      <DependentUpon>UserManagement.vb</DependentUpon>
+    </Compile>
+    <Compile Include="UserManagement.vb">
+      <SubType>Form</SubType>
+    </Compile>
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="AddUser.resx">
+      <DependentUpon>AddUser.vb</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="Categorymanager.resx">
       <DependentUpon>Categorymanager.vb</DependentUpon>
     </EmbeddedResource>
@@ -348,6 +369,7 @@
     <EmbeddedResource Include="Packages_services.resx">
       <DependentUpon>Packages_services.vb</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="PaylsipReport.rdlc" />
     <EmbeddedResource Include="Payment.resx">
       <DependentUpon>Payment.vb</DependentUpon>
     </EmbeddedResource>
@@ -368,6 +390,9 @@
       <LastGenOutput>Resources.Designer.vb</LastGenOutput>
       <CustomToolNamespace>My.Resources</CustomToolNamespace>
       <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <EmbeddedResource Include="PaymentHistory.resx">
+      <DependentUpon>PaymentHistory.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Payslip.resx">
       <DependentUpon>Payslip.vb</DependentUpon>
@@ -414,6 +439,9 @@
       <DependentUpon>TransactionReceipt.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="TransactionReportrdlc.rdlc" />
+    <EmbeddedResource Include="UserManagement.resx">
+      <DependentUpon>UserManagement.vb</DependentUpon>
+    </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
     <None Include="DataSet1.xsc">
@@ -476,6 +504,24 @@
       <Isolated>False</Isolated>
       <EmbedInteropTypes>True</EmbedInteropTypes>
     </COMReference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Resources\visibility_24dp_2854C5_FILL0_wght400_GRAD0_opsz24.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Resources\add_photo_alternate_24dp_2854C5_FILL0_wght400_GRAD0_opsz24.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Resources\visibility_off_24dp_2854C5_FILL0_wght400_GRAD0_opsz24.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Resources\add-image.jpg" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Resources\delete_24dp_2854C5_FILL0_wght400_GRAD0_opsz24.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Resources\edit_square_24dp_2854C5_FILL0_wght400_GRAD0_opsz24.png" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
   <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">

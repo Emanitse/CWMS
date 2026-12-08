@@ -279,7 +279,7 @@ Partial Class Dashboard
         Me.Button10.Name = "Button10"
         Me.Button10.Size = New System.Drawing.Size(242, 43)
         Me.Button10.TabIndex = 15
-        Me.Button10.Text = "Process Commission"
+        Me.Button10.Text = "User Management"
         Me.Button10.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.Button10.UseVisualStyleBackColor = True
         '
