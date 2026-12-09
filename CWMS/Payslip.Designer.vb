@@ -32,7 +32,7 @@ Partial Class Payslip
         CType(Me.DataSet1, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.SuspendLayout()
         '
-        'Staff_TblBindingSource
+        'Commission_tblBindingSource
         '
         Me.Commission_tblBindingSource.DataMember = "Commission_tbl"
         Me.Commission_tblBindingSource.DataSource = Me.DataSet1
@@ -45,7 +45,6 @@ Partial Class Payslip
         'ReportViewer1
         '
         Me.ReportViewer1.Dock = System.Windows.Forms.DockStyle.Fill
-        '   Me.ReportViewer1.Dock = System.Windows.Forms.DockStyle.Fill
         ReportDataSource1.Name = "DataSet1"
         ReportDataSource1.Value = Me.Commission_tblBindingSource
         Me.ReportViewer1.LocalReport.DataSources.Add(ReportDataSource1)
@@ -56,7 +55,7 @@ Partial Class Payslip
         Me.ReportViewer1.Size = New System.Drawing.Size(651, 631)
         Me.ReportViewer1.TabIndex = 0
         '
-        'Staff_TblTableAdapter
+        'Commission_tblTableAdapter
         '
         Me.Commission_tblTableAdapter.ClearBeforeFill = True
         '

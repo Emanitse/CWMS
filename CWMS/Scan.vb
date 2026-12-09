@@ -89,6 +89,10 @@ Public Class Scan
     End Function
 
     Private Function ResolveTargetPanel1() As Control
+        If Me.Parent IsNot Nothing AndAlso Not Me.Parent.IsDisposed Then
+            Return Me.Parent
+        End If
+
         Dim dash As Dashboard = ResolveTargetDashboard()
         If dash IsNot Nothing AndAlso Not dash.IsDisposed Then
             Dim foundInDash = dash.Controls.Find("Panel1", True).FirstOrDefault()
@@ -97,38 +101,70 @@ Public Class Scan
             End If
         End If
 
-        Dim foundInScan = Me.Controls.Find("Panel1", True).FirstOrDefault()
-        If foundInScan IsNot Nothing AndAlso Not foundInScan.IsDisposed Then
-            Return foundInScan
+        If Me.Owner IsNot Nothing AndAlso Not Me.Owner.IsDisposed AndAlso Me.Owner.IsHandleCreated Then
+            Dim foundInOwner = Me.Owner.Controls.Find("Panel1", True).FirstOrDefault()
+            If foundInOwner IsNot Nothing AndAlso Not foundInOwner.IsDisposed Then
+                Return foundInOwner
+            End If
         End If
 
         Return Nothing
     End Function
 
-    Private Sub PositionScanForm()
+    Private Sub CenterWithinPanel1()
+        If Me.IsDisposed OrElse Me.WindowState = FormWindowState.Maximized Then Return
+
+        If Me.Parent IsNot Nothing Then
+            Me.Location = New Point(
+                Math.Max(0, (Me.Parent.ClientSize.Width - Me.Width) \ 2),
+                Math.Max(0, (Me.Parent.ClientSize.Height - Me.Height) \ 2)
+            )
+            Return
+        End If
+
         Me.StartPosition = FormStartPosition.Manual
         Dim p1 As Control = ResolveTargetPanel1()
         Dim dash As Dashboard = ResolveTargetDashboard()
 
         If p1 IsNot Nothing AndAlso p1.Visible AndAlso p1.Width > 0 AndAlso p1.Height > 0 Then
-            Dim p1ScreenRect As Rectangle = p1.RectangleToScreen(p1.ClientRectangle)
-            Me.Location = New Point(
-                p1ScreenRect.Left + (p1ScreenRect.Width - Me.Width) \ 2,
-                p1ScreenRect.Top + (p1ScreenRect.Height - Me.Height) \ 2
-            )
+            Dim rect As Rectangle = p1.RectangleToScreen(p1.ClientRectangle)
+            Dim x As Integer = rect.Left + (rect.Width - Me.Width) \ 2
+            Dim y As Integer = rect.Top + (rect.Height - Me.Height) \ 2
+
+            Dim workArea As Rectangle = Screen.FromRectangle(rect).WorkingArea
+            x = Math.Max(workArea.Left, Math.Min(x, workArea.Right - Me.Width))
+            y = Math.Max(workArea.Top, Math.Min(y, workArea.Bottom - Me.Height))
+
+            Me.Location = New Point(x, y)
         ElseIf Me.Owner IsNot Nothing AndAlso Not Me.Owner.IsDisposed Then
-            Me.Location = New Point(
-                Me.Owner.Left + (Me.Owner.Width - Me.Width) \ 2,
-                Me.Owner.Top + (Me.Owner.Height - Me.Height) \ 2
-            )
+            Dim x As Integer = Me.Owner.Left + (Me.Owner.Width - Me.Width) \ 2
+            Dim y As Integer = Me.Owner.Top + (Me.Owner.Height - Me.Height) \ 2
+
+            Dim workArea As Rectangle = Screen.FromControl(Me.Owner).WorkingArea
+            x = Math.Max(workArea.Left, Math.Min(x, workArea.Right - Me.Width))
+            y = Math.Max(workArea.Top, Math.Min(y, workArea.Bottom - Me.Height))
+
+            Me.Location = New Point(x, y)
         ElseIf dash IsNot Nothing AndAlso Not dash.IsDisposed Then
-            Me.Location = New Point(
-                dash.Left + (dash.Width - Me.Width) \ 2,
-                dash.Top + (dash.Height - Me.Height) \ 2
-            )
+            Dim x As Integer = dash.Left + (dash.Width - Me.Width) \ 2
+            Dim y As Integer = dash.Top + (dash.Height - Me.Height) \ 2
+
+            Dim workArea As Rectangle = Screen.FromControl(dash).WorkingArea
+            x = Math.Max(workArea.Left, Math.Min(x, workArea.Right - Me.Width))
+            y = Math.Max(workArea.Top, Math.Min(y, workArea.Bottom - Me.Height))
+
+            Me.Location = New Point(x, y)
         Else
-            Me.CenterToScreen()
+            Dim workArea As Rectangle = Screen.PrimaryScreen.WorkingArea
+            Me.Location = New Point(
+                workArea.Left + (workArea.Width - Me.Width) \ 2,
+                workArea.Top + (workArea.Height - Me.Height) \ 2
+            )
         End If
+    End Sub
+
+    Private Sub PositionScanForm()
+        CenterWithinPanel1()
     End Sub
 
     Private Sub SyncBackdropZOrder()
@@ -211,6 +247,11 @@ Public Class Scan
         PositionScanForm()
         SyncBackdropZOrder()
         txtScan.Focus()
+    End Sub
+
+    Private Sub Scan_Resize(sender As Object, e As EventArgs) Handles Me.Resize
+        PositionScanForm()
+        SyncBackdropZOrder()
     End Sub
 
     Private Sub Scan_Activated(sender As Object, e As EventArgs) Handles Me.Activated

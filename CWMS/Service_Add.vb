@@ -1,17 +1,97 @@
 ﻿Imports System.Data.Sql
 Imports System.Data.SqlClient
+Imports System.Linq
 Imports System.Windows.Interop
-
 
 Public Class Service_Add
     Dim CAT As String
+
+    Private Function ResolveTargetPanel1() As Control
+        If Me.Parent IsNot Nothing AndAlso Not Me.Parent.IsDisposed Then
+            Return Me.Parent
+        End If
+
+        Dim dashForm As Dashboard = Application.OpenForms().OfType(Of Dashboard)().FirstOrDefault(
+            Function(d) d IsNot Nothing AndAlso Not d.IsDisposed AndAlso d.Visible AndAlso d.IsHandleCreated
+        )
+        If dashForm IsNot Nothing Then
+            Dim foundInDash As Control = dashForm.Controls.Find("Panel1", True).FirstOrDefault()
+            If foundInDash IsNot Nothing AndAlso Not foundInDash.IsDisposed AndAlso foundInDash.IsHandleCreated Then
+                Return foundInDash
+            End If
+            Return dashForm
+        End If
+
+        If Me.Owner IsNot Nothing AndAlso Not Me.Owner.IsDisposed AndAlso Me.Owner.IsHandleCreated Then
+            Dim foundInOwner As Control = Me.Owner.Controls.Find("Panel1", True).FirstOrDefault()
+            If foundInOwner IsNot Nothing AndAlso Not foundInOwner.IsDisposed AndAlso foundInOwner.IsHandleCreated Then
+                Return foundInOwner
+            End If
+            Return Me.Owner
+        End If
+
+        Return Nothing
+    End Function
+
+    Private Sub CenterWithinPanel1()
+        If Me.IsDisposed OrElse Me.WindowState = FormWindowState.Maximized Then Return
+
+        If Me.Parent IsNot Nothing Then
+            Me.Location = New Point(
+                Math.Max(0, (Me.Parent.ClientSize.Width - Me.Width) \ 2),
+                Math.Max(0, (Me.Parent.ClientSize.Height - Me.Height) \ 2)
+            )
+            Return
+        End If
+
+        Me.StartPosition = FormStartPosition.Manual
+        Dim p1 As Control = ResolveTargetPanel1()
+
+        If p1 IsNot Nothing AndAlso p1.Visible AndAlso p1.Width > 0 AndAlso p1.Height > 0 Then
+            Dim rect As Rectangle = p1.RectangleToScreen(p1.ClientRectangle)
+            Dim x As Integer = rect.Left + (rect.Width - Me.Width) \ 2
+            Dim y As Integer = rect.Top + (rect.Height - Me.Height) \ 2
+
+            Dim workArea As Rectangle = Screen.FromRectangle(rect).WorkingArea
+            x = Math.Max(workArea.Left, Math.Min(x, workArea.Right - Me.Width))
+            y = Math.Max(workArea.Top, Math.Min(y, workArea.Bottom - Me.Height))
+
+            Me.Location = New Point(x, y)
+        ElseIf Me.Owner IsNot Nothing AndAlso Not Me.Owner.IsDisposed Then
+            Dim x As Integer = Me.Owner.Left + (Me.Owner.Width - Me.Width) \ 2
+            Dim y As Integer = Me.Owner.Top + (Me.Owner.Height - Me.Height) \ 2
+
+            Dim workArea As Rectangle = Screen.FromControl(Me.Owner).WorkingArea
+            x = Math.Max(workArea.Left, Math.Min(x, workArea.Right - Me.Width))
+            y = Math.Max(workArea.Top, Math.Min(y, workArea.Bottom - Me.Height))
+
+            Me.Location = New Point(x, y)
+        Else
+            Dim workArea As Rectangle = Screen.PrimaryScreen.WorkingArea
+            Me.Location = New Point(
+                workArea.Left + (workArea.Width - Me.Width) \ 2,
+                workArea.Top + (workArea.Height - Me.Height) \ 2
+            )
+        End If
+    End Sub
+
     Private Sub Service_Add_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Connect()
         ' AutoNumber()
         ' addbuttons()
 
         Me.BackColor = Color.PowderBlue
+        CenterWithinPanel1()
     End Sub
+
+    Private Sub Service_Add_Shown(sender As Object, e As EventArgs) Handles Me.Shown
+        CenterWithinPanel1()
+    End Sub
+
+    Private Sub Service_Add_Resize(sender As Object, e As EventArgs) Handles Me.Resize
+        CenterWithinPanel1()
+    End Sub
+
     Sub addbuttons()
         Panel2.Controls.Clear()
         Dim btnsave As New Button
@@ -41,6 +121,7 @@ Public Class Service_Add
         AddHandler btncncl.Click, AddressOf exit_btn_click
 
     End Sub
+
     Sub load2wopt()
         Panel1.Controls.Clear()
 
@@ -82,8 +163,8 @@ Public Class Service_Add
         AddHandler lrgtxt.Leave, AddressOf TextBox_DecimalFormat
 
     End Sub
-    Sub load4woptn()
 
+    Sub load4woptn()
         Panel1.Controls.Clear()
 
         Dim lbl1 As New Label
@@ -160,7 +241,6 @@ Public Class Service_Add
         Dim currentTextBox As TextBox = CType(sender, TextBox)
         Dim val1 As Decimal
 
-
         If Decimal.TryParse(currentTextBox.Text, val1) Then
             currentTextBox.Text = val1.ToString("F2")
         Else
@@ -173,7 +253,6 @@ Public Class Service_Add
     End Sub
 
     Sub loadcategory()
-
         With ComboBox1
             .Items.Clear()
             str = "SELECT * FROM Category_tbl where v_type = '" & ComboBox2.Text & "' order by CAT ASC"
@@ -185,9 +264,8 @@ Public Class Service_Add
             dr.Close()
             cmd.Dispose()
         End With
-
-
     End Sub
+
     Sub AutoNumber()
         Dim number As String
         str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx"
@@ -215,7 +293,6 @@ Public Class Service_Add
         cmd.Dispose()
     End Sub
 
-
     Sub CreateNewAutoNumber()
         Try
             Dim cmd As New SqlCommand
@@ -241,14 +318,12 @@ Public Class Service_Add
             loadcategory()
         End If
     End Sub
-    Sub saveservice()
 
+    Sub saveservice()
         Dim txtsmall As TextBox = CType(Panel1.Controls.Find("txt_small", True).FirstOrDefault(), TextBox)
         Dim txtmedium As TextBox = CType(Panel1.Controls.Find("txt_medium", True).FirstOrDefault(), TextBox)
         Dim txtlarge As TextBox = CType(Panel1.Controls.Find("txt_large", True).FirstOrDefault(), TextBox)
         Dim txtextra As TextBox = CType(Panel1.Controls.Find("txt_Extra", True).FirstOrDefault(), TextBox)
-
-
 
         query = "Insert into Service_tbl (SVC,CAT,Servicename,v_type,v_small,v_medium,v_large,v_xtrlrg,user_stamp,date_stamp) values
                                         (@SVC,@CAT,@Servicename,@v_type,@v_small,@v_medium,@v_large,@v_xtrlrg,@user_stamp,@date_stamp)"
@@ -280,7 +355,6 @@ Public Class Service_Add
                 .AddWithValue("@date_stamp", Date.Now)
             End With
         End If
-
 
         cmd.ExecuteNonQuery()
         cmd.Dispose()
@@ -327,11 +401,13 @@ Public Class Service_Add
         End If
 
     End Sub
+
     Sub cleartext()
         TextBox2.Clear()
         ComboBox1.Text = Nothing
         ComboBox2.Text = Nothing
     End Sub
+
     Private Sub ComboBox1_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ComboBox1.SelectedIndexChanged
         str = "Select * from Category_tbl where Category = '" & ComboBox1.Text & "'"
         cmd = New SqlCommand(str, sqlconn)
@@ -345,7 +421,6 @@ Public Class Service_Add
     End Sub
 
     Sub updatebuttons()
-
         Dim btnupdate As New Button
         Dim btncncl As New Button
         With btnupdate
@@ -392,9 +467,8 @@ Public Class Service_Add
 
         End If
     End Sub
+
     Sub updateservice()
-
-
         Dim txtsmall As TextBox = CType(Panel1.Controls.Find("txt_small", True).FirstOrDefault(), TextBox)
         Dim txtmedium As TextBox = CType(Panel1.Controls.Find("txt_medium", True).FirstOrDefault(), TextBox)
         Dim txtlarge As TextBox = CType(Panel1.Controls.Find("txt_large", True).FirstOrDefault(), TextBox)

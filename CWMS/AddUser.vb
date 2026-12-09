@@ -1,17 +1,94 @@
 ﻿Imports System.Data.Sql
 Imports System.Data.SqlClient
 Imports System.IO
+Imports System.Linq
 Imports System.Text.RegularExpressions
-Imports System.Security.Cryptography
-Imports System.Text
+
 Public Class AddUser
     Dim confirmpass As Boolean = False
+
+    Private Function ResolveTargetPanel1() As Control
+        If Me.Parent IsNot Nothing AndAlso Not Me.Parent.IsDisposed Then
+            Return Me.Parent
+        End If
+
+        Dim dashForm As Dashboard = Application.OpenForms().OfType(Of Dashboard)().FirstOrDefault(
+            Function(d) d IsNot Nothing AndAlso Not d.IsDisposed AndAlso d.Visible AndAlso d.IsHandleCreated
+        )
+        If dashForm IsNot Nothing Then
+            Dim foundInDash As Control = dashForm.Controls.Find("Panel1", True).FirstOrDefault()
+            If foundInDash IsNot Nothing AndAlso Not foundInDash.IsDisposed AndAlso foundInDash.IsHandleCreated Then
+                Return foundInDash
+            End If
+            Return dashForm
+        End If
+
+        If Me.Owner IsNot Nothing AndAlso Not Me.Owner.IsDisposed AndAlso Me.Owner.IsHandleCreated Then
+            Dim foundInOwner As Control = Me.Owner.Controls.Find("Panel1", True).FirstOrDefault()
+            If foundInOwner IsNot Nothing AndAlso Not foundInOwner.IsDisposed AndAlso foundInOwner.IsHandleCreated Then
+                Return foundInOwner
+            End If
+            Return Me.Owner
+        End If
+
+        Return Nothing
+    End Function
+
+    Private Sub CenterWithinPanel1()
+        If Me.IsDisposed OrElse Me.WindowState = FormWindowState.Maximized Then Return
+
+        If Me.Parent IsNot Nothing Then
+            Me.Location = New Point(
+                Math.Max(0, (Me.Parent.ClientSize.Width - Me.Width) \ 2),
+                Math.Max(0, (Me.Parent.ClientSize.Height - Me.Height) \ 2)
+            )
+            Return
+        End If
+
+        Me.StartPosition = FormStartPosition.Manual
+        Dim p1 As Control = ResolveTargetPanel1()
+
+        If p1 IsNot Nothing AndAlso p1.Visible AndAlso p1.Width > 0 AndAlso p1.Height > 0 Then
+            Dim rect As Rectangle = p1.RectangleToScreen(p1.ClientRectangle)
+            Dim x As Integer = rect.Left + (rect.Width - Me.Width) \ 2
+            Dim y As Integer = rect.Top + (rect.Height - Me.Height) \ 2
+
+            Dim workArea As Rectangle = Screen.FromRectangle(rect).WorkingArea
+            x = Math.Max(workArea.Left, Math.Min(x, workArea.Right - Me.Width))
+            y = Math.Max(workArea.Top, Math.Min(y, workArea.Bottom - Me.Height))
+
+            Me.Location = New Point(x, y)
+        ElseIf Me.Owner IsNot Nothing AndAlso Not Me.Owner.IsDisposed Then
+            Dim x As Integer = Me.Owner.Left + (Me.Owner.Width - Me.Width) \ 2
+            Dim y As Integer = Me.Owner.Top + (Me.Owner.Height - Me.Height) \ 2
+
+            Dim workArea As Rectangle = Screen.FromControl(Me.Owner).WorkingArea
+            x = Math.Max(workArea.Left, Math.Min(x, workArea.Right - Me.Width))
+            y = Math.Max(workArea.Top, Math.Min(y, workArea.Bottom - Me.Height))
+
+            Me.Location = New Point(x, y)
+        Else
+            Dim workArea As Rectangle = Screen.PrimaryScreen.WorkingArea
+            Me.Location = New Point(
+                workArea.Left + (workArea.Width - Me.Width) \ 2,
+                workArea.Top + (workArea.Height - Me.Height) \ 2
+            )
+        End If
+    End Sub
+
     Private Sub AddUser_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Connect()
-        'AutoNumber()
-        'loadusers()
-        ' loadsavebuttons()
+        CenterWithinPanel1()
     End Sub
+
+    Private Sub AddUser_Shown(sender As Object, e As EventArgs) Handles Me.Shown
+        CenterWithinPanel1()
+    End Sub
+
+    Private Sub AddUser_Resize(sender As Object, e As EventArgs) Handles Me.Resize
+        CenterWithinPanel1()
+    End Sub
+
     Sub loadupdatebuttons()
         Panel3.Controls.Clear()
         Dim updatebutton As New Button
@@ -42,15 +119,12 @@ Public Class AddUser
         Panel3.Controls.Add(updatebutton)
         Panel3.Controls.Add(cancel)
     End Sub
+
     Private Sub Updatebutton_Click()
-        ' Implement the update logic here
-        ' This is a placeholder for the update functionality
         If TextBox2.Text = "" Then
             MsgBox("First name is required!", MsgBoxStyle.Critical, "Error")
         ElseIf confirmpass = False Then
             MsgBox("Password does not match!", MsgBoxStyle.Critical, "Error")
-        ElseIf TextBox2.Text = "" Then
-            MsgBox("First name is required!", MsgBoxStyle.Critical, "Error")
         ElseIf TextBox3.Text = "" Then
             MsgBox("Middle name is required!", MsgBoxStyle.Critical, "Error")
         ElseIf TextBox4.Text = "" Then
@@ -66,8 +140,6 @@ Public Class AddUser
                                 "Invalid Password", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             TextBox7.Focus()
         Else
-            ' Update logic here
-
             updateuser()
             MsgBox("User has been updated successfully!", MsgBoxStyle.Information, "Information")
             AutoNumber()
@@ -75,7 +147,6 @@ Public Class AddUser
             UserManagement.loadusers()
             Me.Close()
         End If
-
     End Sub
 
     Sub updateuser()
@@ -84,7 +155,7 @@ Public Class AddUser
         With cmd
             .Parameters.AddWithValue("@UserID", TextBox1.Text)
             .Parameters.AddWithValue("@Username", TextBox6.Text)
-            .Parameters.AddWithValue("@Password", HashPassword(TextBox7.Text)) ' Encrypted (hashed) password
+            .Parameters.AddWithValue("@Password", HashPassword(TextBox7.Text))
             .Parameters.AddWithValue("@Fname", TextBox2.Text)
             .Parameters.AddWithValue("@Mname", TextBox3.Text)
             .Parameters.AddWithValue("@Lname", TextBox4.Text)
@@ -102,6 +173,7 @@ Public Class AddUser
         cmd.ExecuteNonQuery()
         cmd.Dispose()
     End Sub
+
     Sub loadsavebuttons()
         Panel3.Controls.Clear()
         Dim savebutton As New Button
@@ -131,12 +203,12 @@ Public Class AddUser
         AddHandler cancel.Click, AddressOf Cancel_Click
         Panel3.Controls.Add(savebutton)
         Panel3.Controls.Add(cancel)
-
-
     End Sub
+
     Private Sub Cancel_Click(sender As Object, e As EventArgs)
         Me.Close()
     End Sub
+
     Private Sub Savebutton_Click()
         Dim existingid As Boolean = False
         Dim existingname As Boolean = False
@@ -154,7 +226,6 @@ Public Class AddUser
         End While
         dr.Close()
         cmd.Dispose()
-
 
         If existingid = True Then
             MsgBox("User ID already exists!", MsgBoxStyle.Critical, "Error")
@@ -184,7 +255,7 @@ Public Class AddUser
             With cmd
                 .Parameters.AddWithValue("@UserID", TextBox1.Text)
                 .Parameters.AddWithValue("@Username", TextBox6.Text)
-                .Parameters.AddWithValue("@Password", HashPassword(TextBox7.Text)) ' Encrypted (hashed) password
+                .Parameters.AddWithValue("@Password", HashPassword(TextBox7.Text))
                 .Parameters.AddWithValue("@Fname", TextBox2.Text)
                 .Parameters.AddWithValue("@Mname", TextBox3.Text)
                 .Parameters.AddWithValue("@Lname", TextBox4.Text)
@@ -211,7 +282,6 @@ Public Class AddUser
     End Sub
 
     Sub clearfields()
-
         TextBox2.Clear()
         TextBox3.Clear()
         TextBox4.Clear()
@@ -222,11 +292,8 @@ Public Class AddUser
         ComboBox1.SelectedIndex = -1
         PictureBox1.Image = Nothing
     End Sub
+
     Private Function IsValidPassword(password As String) As Boolean
-        ' 1. At least one lowercase (?=.*[a-z])
-        ' 2. At least one uppercase (?=.*[A-Z])
-        ' 3. At least one special character (?=.*[^a-zA-Z0-9\s])
-        ' 4. No spaces (\S) and 8 to 16 characters long {8,16}
         Dim pattern As String = "^(?=.*[a-z])(?=.*[A-Z])(?=.*[^a-zA-Z0-9\s])\S{8,16}$"
         Return Regex.IsMatch(password, pattern)
     End Function
@@ -245,7 +312,6 @@ Public Class AddUser
             dr.Close()
             cmd.Dispose()
 
-
             If existingSuperAdmin = True Then
                 .Items.Add("Cashier")
                 .Items.Add("Owner")
@@ -256,15 +322,7 @@ Public Class AddUser
                 .Items.Add("Owner")
                 .Items.Add("Manager")
             End If
-
-
         End With
-
-
-
-
-
-
     End Sub
 
     Private Sub PictureBox1_Click(sender As Object, e As EventArgs) Handles PictureBox1.Click
@@ -272,7 +330,6 @@ Public Class AddUser
         OpenFileDialog1.Filter = "JPG Files(*.jpg)|*.jpg"
         If OpenFileDialog1.ShowDialog = Windows.Forms.DialogResult.OK Then
             PictureBox1.Image = Image.FromFile(OpenFileDialog1.FileName)
-
         End If
     End Sub
 
@@ -281,9 +338,9 @@ Public Class AddUser
             Dim cmd As New SqlCommand
             With cmd
                 .Connection = sqlconn
-                .CommandText = "SP_AutoNumber" '// Name ng stored procedure ng autonumber
+                .CommandText = "SP_AutoNumber"
                 .CommandType = CommandType.StoredProcedure
-                .Parameters.AddWithValue("@pfx", "UID") '//prefix Char ng autonumber sakin kasi Event kaya EVT
+                .Parameters.AddWithValue("@pfx", "UID")
             End With
             cmd.ExecuteScalar()
             cmd.Dispose()
@@ -293,35 +350,30 @@ Public Class AddUser
     End Sub
 
     Sub AutoNumber()
-
         Dim number As String
-        str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx" '// table name ng autonumber
+        str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx"
         cmd = New SqlClient.SqlCommand(str, sqlconn)
         With cmd
-            .Parameters.AddWithValue("@Pfx", "UID") '//prefix Char ng autonumber sakin kasi Event kaya EVT
+            .Parameters.AddWithValue("@Pfx", "UID")
             If IsDBNull(cmd.ExecuteScalar) Then
                 CreateNewAutoNumber()
                 Dim number1 As String
-                str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx" '// table name ng autonumber
+                str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx"
                 cmd = New SqlClient.SqlCommand(str, sqlconn)
                 With cmd
-                    .Parameters.AddWithValue("@pfx", "UID") '//prefix Char ng autonumber sakin kasi Event kayaEVT
+                    .Parameters.AddWithValue("@pfx", "UID")
                     number1 = Convert.ToString(cmd.ExecuteScalar)
-                    TextBox1.Text = number1 '// sang textbox mo o Object lalagay
-
+                    TextBox1.Text = number1
                 End With
                 cmd.ExecuteNonQuery()
                 cmd.Dispose()
             Else
                 number = Convert.ToString(cmd.ExecuteScalar)
-                TextBox1.Text = number '// sang textbox mo o Object lalagay
-
+                TextBox1.Text = number
             End If
-
         End With
         cmd.ExecuteNonQuery()
         cmd.Dispose()
-
     End Sub
 
     Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
@@ -332,7 +384,6 @@ Public Class AddUser
             Button1.BackgroundImage = My.Resources.visibility_24dp_2854C5_FILL0_wght400_GRAD0_opsz24
             TextBox7.PasswordChar = "●"
         End If
-
     End Sub
 
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
@@ -347,7 +398,6 @@ Public Class AddUser
 
     Private Sub TextBox8_TextChanged(sender As Object, e As EventArgs) Handles TextBox8.TextChanged
 
-
     End Sub
 
     Private Sub TextBox8_Validated(sender As Object, e As EventArgs) Handles TextBox8.Validated
@@ -358,8 +408,6 @@ Public Class AddUser
             MsgBox("Failed to confirmed password", MsgBoxStyle.Critical)
             TextBox8.Focus()
         End If
-
-
     End Sub
 
     Private Sub TextBox7_TextChanged(sender As Object, e As EventArgs) Handles TextBox7.TextChanged

@@ -138,14 +138,38 @@
   <metadata name="Column10.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
     <value>True</value>
   </metadata>
+  <metadata name="Column11.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <metadata name="Column1.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <metadata name="Column3.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <metadata name="Column2.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <metadata name="Column4.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <metadata name="Role.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <metadata name="Column9.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <metadata name="Column10.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
   <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
   <data name="Column10.Image" type="System.Drawing.Bitmap, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
     <value>
-        iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8
-        YQUAAADPSURBVEhL7ZWxDcMwDAQ9irtoHANW+myS0VQxa3iEjJCAAiRIzNOvQFWAHMDC9P8Jtgsvy68Q
-        4iOFKK9LlKe9N03Y5VB5OzaTCVtabRDOVW61A+Q68ElsCM6AvExvbw6wewST6zexneEDWnm+jnLv5Lsc
-        tpMZOcDK657JFVRsmZIrqFyYlitIkPdfyPV7tJkOJPH2ntzmOpAI7ZEc5T7wAlXYDnjnXr/iBUbkitev
-        0ACB9mmAQPs0QKB9GiDQfgnMjvVWhn84Z7Ol1Xr/nPIG2l6cZwPUv64AAAAASUVORK5CYII=
+        iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAABGdBTUEAALGPC/xhBQAAAM9JREFUSEvt
+        lbENwzAMBD2Ku2gcA1b6bJLRVDFreISMkIACJEjM069AVYAcwML0/wm2Cy/LrxDiI4Uor0uUp703Tdjl
+        UHk7NpMJW1ptEM5VbrUD5DrwSWwIzoC8TG9vDrB7BJPrN7Gd4QNaeb6Ocu/kuxy2kxk5wMrrnskVVGyZ
+        kiuoXJiWK0iQ91/I9Xu0mQ4k8fae3OY6kAjtkRzlPvACVdgOeOdev+IFRuSK16/QAIH2aYBA+zRAoH0a
+        INB+CcyO9VaGfzhns6XVev+c8gbaXpxnA9S/rgAAAABJRU5ErkJggg==
 </value>
   </data>
   <metadata name="Column11.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">

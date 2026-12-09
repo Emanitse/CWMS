@@ -36,6 +36,7 @@ Partial Class Scan
         Me.txtScan.Name = "txtScan"
         Me.txtScan.Size = New System.Drawing.Size(241, 20)
         Me.txtScan.TabIndex = 0
+        Me.txtScan.Visible = False
         '
         'PictureBox1
         '

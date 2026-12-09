@@ -1,5 +1,6 @@
 ﻿Imports System.Data.SqlClient
 Imports System.IO
+Imports System.Linq
 
 Public Class Staff_add
     Private isEditMode As Boolean = False
@@ -20,6 +21,75 @@ Public Class Staff_add
 
     Private Const MinAddressLength As Integer = 8
     Private Const MaxAddressLength As Integer = 255
+
+    Private Function ResolveTargetPanel1() As Control
+        If Me.Parent IsNot Nothing AndAlso Not Me.Parent.IsDisposed Then
+            Return Me.Parent
+        End If
+
+        Dim dashForm As Dashboard = Application.OpenForms().OfType(Of Dashboard)().FirstOrDefault(
+            Function(d) d IsNot Nothing AndAlso Not d.IsDisposed AndAlso d.Visible AndAlso d.IsHandleCreated
+        )
+        If dashForm IsNot Nothing Then
+            Dim foundInDash As Control = dashForm.Controls.Find("Panel1", True).FirstOrDefault()
+            If foundInDash IsNot Nothing AndAlso Not foundInDash.IsDisposed AndAlso foundInDash.IsHandleCreated Then
+                Return foundInDash
+            End If
+            Return dashForm
+        End If
+
+        If Me.Owner IsNot Nothing AndAlso Not Me.Owner.IsDisposed AndAlso Me.Owner.IsHandleCreated Then
+            Dim foundInOwner As Control = Me.Owner.Controls.Find("Panel1", True).FirstOrDefault()
+            If foundInOwner IsNot Nothing AndAlso Not foundInOwner.IsDisposed AndAlso foundInOwner.IsHandleCreated Then
+                Return foundInOwner
+            End If
+            Return Me.Owner
+        End If
+
+        Return Nothing
+    End Function
+
+    Private Sub CenterWithinPanel1()
+        If Me.IsDisposed OrElse Me.WindowState = FormWindowState.Maximized Then Return
+
+        If Me.Parent IsNot Nothing Then
+            Me.Location = New Point(
+                Math.Max(0, (Me.Parent.ClientSize.Width - Me.Width) \ 2),
+                Math.Max(0, (Me.Parent.ClientSize.Height - Me.Height) \ 2)
+            )
+            Return
+        End If
+
+        Me.StartPosition = FormStartPosition.Manual
+        Dim p1 As Control = ResolveTargetPanel1()
+
+        If p1 IsNot Nothing AndAlso p1.Visible AndAlso p1.Width > 0 AndAlso p1.Height > 0 Then
+            Dim rect As Rectangle = p1.RectangleToScreen(p1.ClientRectangle)
+            Dim x As Integer = rect.Left + (rect.Width - Me.Width) \ 2
+            Dim y As Integer = rect.Top + (rect.Height - Me.Height) \ 2
+
+            Dim workArea As Rectangle = Screen.FromRectangle(rect).WorkingArea
+            x = Math.Max(workArea.Left, Math.Min(x, workArea.Right - Me.Width))
+            y = Math.Max(workArea.Top, Math.Min(y, workArea.Bottom - Me.Height))
+
+            Me.Location = New Point(x, y)
+        ElseIf Me.Owner IsNot Nothing AndAlso Not Me.Owner.IsDisposed Then
+            Dim x As Integer = Me.Owner.Left + (Me.Owner.Width - Me.Width) \ 2
+            Dim y As Integer = Me.Owner.Top + (Me.Owner.Height - Me.Height) \ 2
+
+            Dim workArea As Rectangle = Screen.FromControl(Me.Owner).WorkingArea
+            x = Math.Max(workArea.Left, Math.Min(x, workArea.Right - Me.Width))
+            y = Math.Max(workArea.Top, Math.Min(y, workArea.Bottom - Me.Height))
+
+            Me.Location = New Point(x, y)
+        Else
+            Dim workArea As Rectangle = Screen.PrimaryScreen.WorkingArea
+            Me.Location = New Point(
+                workArea.Left + (workArea.Width - Me.Width) \ 2,
+                workArea.Top + (workArea.Height - Me.Height) \ 2
+            )
+        End If
+    End Sub
 
     Private Sub ConfigureTextBoxLimits()
         Txt_EmpID.MaxLength = MaxEmpIdLength
@@ -229,6 +299,15 @@ Public Class Staff_add
         'AutoNumber()
         dtp_datestart.MaxDate = DateTime.Now
         readfingerprint()
+        CenterWithinPanel1()
+    End Sub
+
+    Private Sub Staff_add_Shown(sender As Object, e As EventArgs) Handles Me.Shown
+        CenterWithinPanel1()
+    End Sub
+
+    Private Sub Staff_add_Resize(sender As Object, e As EventArgs) Handles Me.Resize
+        CenterWithinPanel1()
     End Sub
 
     Private Sub EnsureConnectionOpen()

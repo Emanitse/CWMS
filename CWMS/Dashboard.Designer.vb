@@ -172,7 +172,7 @@ Partial Class Dashboard
         Me.Button6.Location = New System.Drawing.Point(16, 597)
         Me.Button6.Name = "Button6"
         Me.Button6.Size = New System.Drawing.Size(242, 43)
-        Me.Button6.TabIndex = 6
+        Me.Button6.TabIndex = 8
         Me.Button6.Text = "Log out"
         Me.Button6.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.Button6.UseVisualStyleBackColor = True
@@ -194,7 +194,7 @@ Partial Class Dashboard
         Me.Button1.Location = New System.Drawing.Point(566, 5)
         Me.Button1.Name = "Button1"
         Me.Button1.Size = New System.Drawing.Size(545, 80)
-        Me.Button1.TabIndex = 2
+        Me.Button1.TabIndex = 1
         Me.Button1.Text = "Generate QR"
         Me.Button1.UseVisualStyleBackColor = True
         '
@@ -267,7 +267,7 @@ Partial Class Dashboard
         Me.Button9.Location = New System.Drawing.Point(16, 499)
         Me.Button9.Name = "Button9"
         Me.Button9.Size = New System.Drawing.Size(242, 43)
-        Me.Button9.TabIndex = 14
+        Me.Button9.TabIndex = 6
         Me.Button9.Text = "Generate Commission Report"
         Me.Button9.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.Button9.UseVisualStyleBackColor = True
@@ -278,7 +278,7 @@ Partial Class Dashboard
         Me.Button10.Location = New System.Drawing.Point(16, 548)
         Me.Button10.Name = "Button10"
         Me.Button10.Size = New System.Drawing.Size(242, 43)
-        Me.Button10.TabIndex = 15
+        Me.Button10.TabIndex = 7
         Me.Button10.Text = "User Management"
         Me.Button10.TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         Me.Button10.UseVisualStyleBackColor = True
