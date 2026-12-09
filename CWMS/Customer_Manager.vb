@@ -2,7 +2,6 @@
 Imports System.IO
 
 Public Class Customer_Manager
-    Private WithEvents btnExit As Button
     Private WithEvents txtSearch As TextBox
     Private lblSearch As Label
     Private backdropBox As PictureBox
@@ -25,53 +24,63 @@ Public Class Customer_Manager
             txtSearch = New TextBox With {
                 .Name = "txtSearch",
                 .Font = New Font("Segoe UI", 9.0F, FontStyle.Regular),
-                .Size = New Size(220, 24)
+                .Size = New Size(190, 24)
             }
             Me.Controls.Add(txtSearch)
         End If
 
         lblSearch.BringToFront()
         txtSearch.BringToFront()
-        PositionTopBarControls()
+        PositionSearchBar()
     End Sub
 
-    Private Sub InitializeExitButton()
-        If btnExit IsNot Nothing Then
-            PositionTopBarControls()
-            Return
+    Private Sub EnsureViewQrColumn()
+        If DataGridView1 Is Nothing Then Return
+        If Not DataGridView1.Columns.Contains("colViewQr") Then
+            Dim btnCol As New DataGridViewButtonColumn With {
+                .Name = "colViewQr",
+                .HeaderText = "QR Code",
+                .Text = "View QR",
+                .UseColumnTextForButtonValue = True,
+                .Width = 80
+            }
+
+            If DataGridView1.Columns.Count >= 4 Then
+                DataGridView1.Columns.Insert(4, btnCol)
+            Else
+                DataGridView1.Columns.Add(btnCol)
+            End If
+        End If
+    End Sub
+
+    Private Sub PositionSearchBar()
+        If lblSearch Is Nothing OrElse txtSearch Is Nothing Then Return
+
+        Dim refBtn As Button = Button1
+        Dim rowTop As Integer = If(refBtn IsNot Nothing, refBtn.Top, 12)
+        Dim rowHeight As Integer = If(refBtn IsNot Nothing AndAlso refBtn.Height > 0, refBtn.Height, 24)
+
+        Dim rightEdge As Integer = Me.ClientSize.Width - 12
+        If DataGridView1 IsNot Nothing AndAlso DataGridView1.Visible Then
+            rightEdge = Math.Min(rightEdge, DataGridView1.Right)
         End If
 
-        btnExit = New Button With {
-            .Name = "btnExit",
-            .Text = "✕",
-            .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold),
-            .Size = New Size(28, 24),
-            .BackColor = Color.IndianRed,
-            .ForeColor = Color.White,
-            .FlatStyle = FlatStyle.Flat,
-            .Cursor = Cursors.Hand,
-            .TabStop = False
-        }
-        btnExit.FlatAppearance.BorderSize = 0
+        Dim minLeftForBox As Integer = If(refBtn IsNot Nothing, refBtn.Right + 58, 140)
+        Dim desiredWidth As Integer = 190
+        Dim maxAvailableWidth As Integer = rightEdge - minLeftForBox
 
-        Me.Controls.Add(btnExit)
-        btnExit.BringToFront()
-        PositionTopBarControls()
-    End Sub
+        If maxAvailableWidth >= 80 Then
+            txtSearch.Visible = True
+            lblSearch.Visible = True
+            txtSearch.Width = Math.Min(desiredWidth, maxAvailableWidth)
+            txtSearch.Left = rightEdge - txtSearch.Width
+            txtSearch.Top = rowTop + ((rowHeight - txtSearch.Height) \ 2)
 
-    Private Sub PositionTopBarControls()
-        If btnExit Is Nothing Then Return
-
-        Dim marginRight As Integer = 10
-        Dim topY As Integer = 6
-
-        btnExit.Location = New Point(Math.Max(10, Me.ClientSize.Width - btnExit.Width - marginRight), topY)
-
-        If txtSearch IsNot Nothing AndAlso lblSearch IsNot Nothing Then
-            Dim rightEdge As Integer = btnExit.Left - 12
-            txtSearch.Width = Math.Max(120, Math.Min(240, rightEdge - Math.Max(120, If(Button1 IsNot Nothing, Button1.Right + 16, 120)) - 60))
-            txtSearch.Location = New Point(Math.Max(80, rightEdge - txtSearch.Width), topY + ((btnExit.Height - txtSearch.Height) \ 2))
-            lblSearch.Location = New Point(Math.Max(10, txtSearch.Left - lblSearch.Width - 6), topY + ((btnExit.Height - lblSearch.Height) \ 2))
+            lblSearch.Left = Math.Max(12, txtSearch.Left - lblSearch.Width - 6)
+            lblSearch.Top = rowTop + ((rowHeight - lblSearch.Height) \ 2)
+        Else
+            txtSearch.Visible = False
+            lblSearch.Visible = False
         End If
     End Sub
 
@@ -81,6 +90,7 @@ Public Class Customer_Manager
         Dim x As Integer = Math.Max(0, (Me.Parent.ClientSize.Width - Me.Width) \ 2)
         Dim y As Integer = Math.Max(0, (Me.Parent.ClientSize.Height - Me.Height) \ 2)
         Me.Location = New Point(x, y)
+        PositionSearchBar()
     End Sub
 
     Private Sub EnsureBackgroundBlur()
@@ -180,7 +190,8 @@ Public Class Customer_Manager
     End Sub
 
     Private Sub Customer_Manager_Resize(sender As Object, e As EventArgs) Handles Me.Resize
-        PositionTopBarControls()
+        If isUpdatingLayout Then Return
+        PositionSearchBar()
     End Sub
 
     Private Sub Customer_Manager_VisibleChanged(sender As Object, e As EventArgs) Handles Me.VisibleChanged
@@ -197,22 +208,10 @@ Public Class Customer_Manager
         RemoveBackgroundBlur()
     End Sub
 
-    Private Sub btnExit_Click(sender As Object, e As EventArgs) Handles btnExit.Click
-        RemoveBackgroundBlur()
-
-        If Application.OpenForms().OfType(Of Dashboard)().Any() Then
-            Dashboard.Time.Show()
-            Dashboard.Dts.Show()
-            Dashboard.loadslots()
-        End If
-
-        Me.Close()
-    End Sub
-
     Private Sub Customer_Manager_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Me.DoubleBuffered = True
-        InitializeExitButton()
         InitializeSearchBar()
+        EnsureViewQrColumn()
         CenterWithinParent()
         EnsureBackgroundBlur()
 
@@ -286,6 +285,7 @@ Public Class Customer_Manager
                             fullName,
                             reader("ContactNumber").ToString(),
                             reader("RegisteredVehicleCount"),
+                            "View QR",
                             "Edit",
                             "Print ID",
                             "Delete"
@@ -296,12 +296,115 @@ Public Class Customer_Manager
         End Using
     End Sub
 
+    Private Sub ShowCustomerQrCode(ByVal cidVal As String, ByVal customerName As String)
+        If sqlconn Is Nothing Then
+            Connect()
+        End If
+
+        Dim qrBytes As Byte() = Nothing
+        Dim qrSql As String = "SELECT QRcode FROM Customer_tbl WITH (NOLOCK) WHERE CID = @CID"
+
+        Using localConn As New SqlConnection(sqlconn.ConnectionString)
+            Using cmdQr As New SqlCommand(qrSql, localConn)
+                cmdQr.CommandTimeout = 60
+                cmdQr.Parameters.AddWithValue("@CID", cidVal)
+                localConn.Open()
+
+                Dim rawVal As Object = cmdQr.ExecuteScalar()
+                If rawVal IsNot Nothing AndAlso Not IsDBNull(rawVal) Then
+                    qrBytes = CType(rawVal, Byte())
+                End If
+            End Using
+        End Using
+
+        If qrBytes Is Nothing OrElse qrBytes.Length = 0 Then
+            MessageBox.Show($"No registered QR code found for {customerName} (CID: {cidVal}).",
+                            "QR Code Not Found", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            Return
+        End If
+
+        Dim qrBitmap As Bitmap = Nothing
+        Try
+            Using ms As New MemoryStream(qrBytes)
+                Using tempImg As Image = Image.FromStream(ms)
+                    qrBitmap = New Bitmap(tempImg)
+                End Using
+            End Using
+
+            Using dlg As New Form With {
+                .Text = $"Customer QR Code - {customerName}",
+                .Size = New Size(340, 410),
+                .StartPosition = FormStartPosition.CenterParent,
+                .FormBorderStyle = FormBorderStyle.FixedDialog,
+                .MaximizeBox = False,
+                .MinimizeBox = False,
+                .BackColor = Color.White
+            }
+                Dim lblTitle As New Label With {
+                    .Text = customerName,
+                    .Font = New Font("Segoe UI", 11.0F, FontStyle.Bold),
+                    .Dock = DockStyle.Top,
+                    .Height = 32,
+                    .TextAlign = ContentAlignment.MiddleCenter
+                }
+
+                Dim lblCid As New Label With {
+                    .Text = $"Customer ID: {cidVal}",
+                    .Font = New Font("Segoe UI", 9.0F, FontStyle.Regular),
+                    .ForeColor = Color.DimGray,
+                    .Dock = DockStyle.Top,
+                    .Height = 22,
+                    .TextAlign = ContentAlignment.MiddleCenter
+                }
+
+                Dim picQr As New PictureBox With {
+                    .Image = qrBitmap,
+                    .SizeMode = PictureBoxSizeMode.Zoom,
+                    .Dock = DockStyle.Fill,
+                    .Padding = New Padding(16)
+                }
+
+                Dim btnSave As New Button With {
+                    .Text = "Save PNG...",
+                    .Dock = DockStyle.Bottom,
+                    .Height = 36
+                }
+
+                AddHandler btnSave.Click, Sub()
+                                              Using sfd As New SaveFileDialog With {
+                                                  .Filter = "PNG Image|*.png",
+                                                  .FileName = $"QR_{cidVal}.png"
+                                              }
+                                                  If sfd.ShowDialog(dlg) = DialogResult.OK Then
+                                                      qrBitmap.Save(sfd.FileName, Imaging.ImageFormat.Png)
+                                                      MessageBox.Show("QR code saved.", "Saved",
+                                                                      MessageBoxButtons.OK, MessageBoxIcon.Information)
+                                                  End If
+                                              End Using
+                                          End Sub
+
+                dlg.Controls.Add(picQr)
+                dlg.Controls.Add(btnSave)
+                dlg.Controls.Add(lblCid)
+                dlg.Controls.Add(lblTitle)
+                dlg.ShowDialog(Me)
+            End Using
+        Finally
+            If qrBitmap IsNot Nothing Then
+                qrBitmap.Dispose()
+            End If
+        End Try
+    End Sub
+
     Private Sub DataGridView1_CellContentClick(sender As Object, e As DataGridViewCellEventArgs) Handles DataGridView1.CellContentClick
-        If DataGridView1.CurrentRow Is Nothing OrElse e.RowIndex < 0 Then Return
+        If DataGridView1.CurrentRow Is Nothing OrElse e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
         Dim i As Integer = DataGridView1.CurrentRow.Index
         Dim cidVal As String = DataGridView1.Item(0, i).Value.ToString()
+        Dim customerName As String = DataGridView1.Item(1, i).Value.ToString()
 
         If e.ColumnIndex = 4 Then
+            ShowCustomerQrCode(cidVal, customerName)
+        ElseIf e.ColumnIndex = 5 Then
             If sqlconn Is Nothing Then
                 Connect()
             End If
@@ -326,7 +429,12 @@ Public Class Customer_Manager
                                 If Not IsDBNull(reader("QRcode")) Then
                                     Dim qr() As Byte = CType(reader("QRcode"), Byte())
                                     Using ms As New MemoryStream(qr)
-                                        .PictureBox1.Image = Image.FromStream(ms)
+                                        Using tempImg As Image = Image.FromStream(ms)
+                                            If .PictureBox1.Image IsNot Nothing Then
+                                                .PictureBox1.Image.Dispose()
+                                            End If
+                                            .PictureBox1.Image = New Bitmap(tempImg)
+                                        End Using
                                     End Using
                                 End If
 
@@ -340,8 +448,12 @@ Public Class Customer_Manager
             Customer_add.cleartextbox2()
             Customer_add.ShowDialog()
             readcustomer(If(txtSearch IsNot Nothing, txtSearch.Text.Trim(), ""))
-        ElseIf e.ColumnIndex = 5 Then
+        ElseIf e.ColumnIndex = 6 Then
             PrintID.ShowDialog()
         End If
+    End Sub
+
+    Private Sub GroupBox1_Enter(sender As Object, e As EventArgs)
+
     End Sub
 End Class

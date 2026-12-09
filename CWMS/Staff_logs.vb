@@ -1,43 +1,50 @@
 ﻿Imports System.Data.SqlClient
 
 Public Class Staff_logs
-    Private WithEvents btnExit As Button
     Private backdropBox As PictureBox
+    Private hookedParent As Control
     Private isUpdatingLayout As Boolean = False
     Private isBackdropCaptured As Boolean = False
 
-    Private Sub InitializeExitButton()
-        If btnExit IsNot Nothing Then
-            PositionTopBarControls()
-            Return
+    Public Shared Function HasActiveProgress(ByVal staffId As String) As Boolean
+        If String.IsNullOrWhiteSpace(staffId) Then Return False
+
+        If sqlconn Is Nothing OrElse String.IsNullOrWhiteSpace(sqlconn.ConnectionString) Then
+            Connect()
+        End If
+        If sqlconn.State = ConnectionState.Closed Then
+            sqlconn.Open()
         End If
 
-        btnExit = New Button With {
-            .Name = "btnExit",
-            .Text = "✕",
-            .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold),
-            .Size = New Size(28, 24),
-            .BackColor = Color.IndianRed,
-            .ForeColor = Color.White,
-            .FlatStyle = FlatStyle.Flat,
-            .Cursor = Cursors.Hand,
-            .TabStop = False
-        }
-        btnExit.FlatAppearance.BorderSize = 0
+        Dim sql As String = "
+            SELECT COUNT(*)
+            FROM Service_progress
+            WHERE Staffid = @Staffid
+              AND Status IN ('On Progress', 'On going', 'Waiting');"
 
-        Me.Controls.Add(btnExit)
-        btnExit.BringToFront()
-        PositionTopBarControls()
-    End Sub
+        Using cmdCheck As New SqlCommand(sql, sqlconn)
+            cmdCheck.Parameters.Add("@Staffid", SqlDbType.VarChar, 50).Value = staffId.Trim()
+            Dim activeCount As Integer = Convert.ToInt32(cmdCheck.ExecuteScalar())
+            Return activeCount > 0
+        End Using
+    End Function
 
-    Private Sub PositionTopBarControls()
-        If btnExit Is Nothing Then Return
+    Public Shared Function CanStaffClockOut(ByVal staffId As String, Optional ByVal showWarning As Boolean = True) As Boolean
+        If HasActiveProgress(staffId) Then
+            If showWarning Then
+                MessageBox.Show(
+                    "Staff member (" & staffId.Trim() & ") currently has a service in progress and cannot clock OUT yet. " &
+                    "Complete or reassign the active slot job first.",
+                    "Time Out Blocked - Service In Progress",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning
+                )
+            End If
+            Return False
+        End If
 
-        Dim marginRight As Integer = 10
-        Dim topY As Integer = 6
-
-        btnExit.Location = New Point(Math.Max(10, Me.ClientSize.Width - btnExit.Width - marginRight), topY)
-    End Sub
+        Return True
+    End Function
 
     Private Sub CenterWithinParent()
         If Me.Parent Is Nothing Then Return
@@ -114,6 +121,11 @@ Public Class Staff_logs
 
     Private Sub RemoveBackgroundBlur()
         isBackdropCaptured = False
+        If hookedParent IsNot Nothing Then
+            RemoveHandler hookedParent.Resize, AddressOf ParentContainer_Resize
+            hookedParent = Nothing
+        End If
+
         If backdropBox IsNot Nothing Then
             If Me.Parent IsNot Nothing AndAlso Me.Parent.Controls.Contains(backdropBox) Then
                 Me.Parent.Controls.Remove(backdropBox)
@@ -129,22 +141,24 @@ Public Class Staff_logs
     Private Sub ParentContainer_Resize(sender As Object, e As EventArgs)
         If isUpdatingLayout Then Return
         CenterWithinParent()
-        If backdropBox IsNot Nothing Then
+        If backdropBox IsNot Nothing AndAlso Me.Parent IsNot Nothing Then
             backdropBox.Size = Me.Parent.ClientSize
         End If
     End Sub
 
     Private Sub Staff_logs_ParentChanged(sender As Object, e As EventArgs) Handles Me.ParentChanged
         If isUpdatingLayout Then Return
+        If hookedParent IsNot Nothing Then
+            RemoveHandler hookedParent.Resize, AddressOf ParentContainer_Resize
+            hookedParent = Nothing
+        End If
+
         CenterWithinParent()
         If Me.Parent IsNot Nothing Then
-            AddHandler Me.Parent.Resize, AddressOf ParentContainer_Resize
+            hookedParent = Me.Parent
+            AddHandler hookedParent.Resize, AddressOf ParentContainer_Resize
             EnsureBackgroundBlur()
         End If
-    End Sub
-
-    Private Sub Staff_logs_Resize(sender As Object, e As EventArgs) Handles Me.Resize
-        PositionTopBarControls()
     End Sub
 
     Private Sub Staff_logs_VisibleChanged(sender As Object, e As EventArgs) Handles Me.VisibleChanged
@@ -161,111 +175,144 @@ Public Class Staff_logs
         RemoveBackgroundBlur()
     End Sub
 
-    Private Sub btnExit_Click(sender As Object, e As EventArgs) Handles btnExit.Click
-        RemoveBackgroundBlur()
-
-        If Application.OpenForms().OfType(Of Dashboard)().Any() Then
-            Dashboard.Time.Show()
-            Dashboard.Dts.Show()
-            Dashboard.loadslots()
-        End If
-
-        Me.Close()
-    End Sub
-
     Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
         ScanFingerPrint.ShowDialog()
+        Button2_Click(Nothing, EventArgs.Empty)
     End Sub
 
     Private Sub Staff_logs_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Me.DoubleBuffered = True
-        InitializeExitButton()
         CenterWithinParent()
         EnsureBackgroundBlur()
 
         Connect()
-        Dim readall As String = "Select L.Rec, L.T_date, L.Timelog, L.T_stat, S.Staffid, S.Fname, S.Mname, S.Lname, S.Extension  from Emp_logs as 
-                L Inner join Staff_Tbl as S on S.Staffid = L.staff_id where L.T_date = CAST(GETDATE() as date)"
+        Dim readall As String =
+            "SELECT L.Rec, L.T_date, L.Timelog, L.T_stat, S.Staffid, S.Fname, S.Mname, S.Lname, S.Extension " &
+            "FROM Emp_logs AS L " &
+            "INNER JOIN Staff_Tbl AS S ON S.Staffid = L.staff_id " &
+            "WHERE L.T_date = CAST(GETDATE() AS date) " &
+            "ORDER BY L.Timelog DESC, L.Rec DESC"
         readLogs(readall)
         DateTimePicker1.MaxDate = Date.Today
         DateTimePicker2.MaxDate = Date.Today
     End Sub
 
-    Sub readLogs(ByVal str As String)
+    Private Function FormatFullName(ByVal reader As IDataRecord) As String
+        Dim parts = {
+            If(IsDBNull(reader("Fname")), "", reader("Fname").ToString().Trim()),
+            If(IsDBNull(reader("Mname")), "", reader("Mname").ToString().Trim()),
+            If(IsDBNull(reader("Lname")), "", reader("Lname").ToString().Trim()),
+            If(IsDBNull(reader("Extension")), "", reader("Extension").ToString().Trim())
+        }
+        Return String.Join(" ", parts.Where(Function(p) Not String.IsNullOrWhiteSpace(p)))
+    End Function
+
+    Sub readLogs(ByVal str As String, Optional ByVal parameters As List(Of SqlParameter) = Nothing)
         DataGridView1.Rows.Clear()
 
-        cmd = New SqlClient.SqlCommand(str, sqlconn)
-        dr = cmd.ExecuteReader
-        While dr.Read
-            DataGridView1.Rows.Add(dr("Rec"), dr("Staffid"), dr("Fname") + " " + dr("Mname") + " " + dr("Lname") + " " + dr("Extension"),
-                                   CDate(dr("T_date").ToString()).ToString("MM/dd/yyyy"), dr("Timelog"), dr("T_stat"))
-        End While
-        dr.Close()
-        cmd.Dispose()
+        If sqlconn Is Nothing OrElse String.IsNullOrWhiteSpace(sqlconn.ConnectionString) Then
+            Connect()
+        End If
+        If sqlconn.State = ConnectionState.Closed Then
+            sqlconn.Open()
+        End If
+
+        Using cmdLocal As New SqlCommand(str, sqlconn)
+            If parameters IsNot Nothing Then
+                For Each prm In parameters
+                    cmdLocal.Parameters.Add(prm)
+                Next
+            End If
+
+            Using reader As SqlDataReader = cmdLocal.ExecuteReader()
+                While reader.Read()
+                    Dim formattedDate As String = ""
+                    If Not IsDBNull(reader("T_date")) Then
+                        formattedDate = Convert.ToDateTime(reader("T_date")).ToString("MM/dd/yyyy")
+                    End If
+
+                    DataGridView1.Rows.Add(
+                        reader("Rec"),
+                        reader("Staffid"),
+                        FormatFullName(reader),
+                        formattedDate,
+                        reader("Timelog"),
+                        reader("T_stat")
+                    )
+                End While
+            End Using
+        End Using
     End Sub
 
     Private Sub DataGridView1_CellContentClick(sender As Object, e As DataGridViewCellEventArgs) Handles DataGridView1.CellContentClick
-
     End Sub
 
     Private Sub DateTimePicker1_ValueChanged(sender As Object, e As EventArgs)
-
     End Sub
 
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
-        Dim readall As String = "Select L.Rec, L.T_date, L.Timelog, L.T_stat, S.Staffid, S.Fname, S.Mname, S.Lname, S.Extension  from Emp_logs as 
-                L Inner join Staff_Tbl as S on S.Staffid = L.staff_id where L.T_date = CAST(GETDATE() as date)"
+        Dim readall As String =
+            "SELECT L.Rec, L.T_date, L.Timelog, L.T_stat, S.Staffid, S.Fname, S.Mname, S.Lname, S.Extension " &
+            "FROM Emp_logs AS L " &
+            "INNER JOIN Staff_Tbl AS S ON S.Staffid = L.staff_id " &
+            "WHERE L.T_date = CAST(GETDATE() AS date) " &
+            "ORDER BY L.Timelog DESC, L.Rec DESC"
 
         readLogs(readall)
     End Sub
 
     Private Sub Button3_Click(sender As Object, e As EventArgs) Handles Button3.Click
-        Dim readonduty As String = "WITH LatestLogs AS (" &
-      " SELECT L.Rec,L.staff_id, L.Timelog, L.T_date, L.T_stat, " &
-      " S.Staffid, S.Fname, S.Mname, S.Lname, S.Extension, " &
-      " ROW_NUMBER() OVER (PARTITION BY L.staff_id ORDER BY L.Timelog DESC) AS rn " &
-      " FROM Emp_logs AS L " &
-      " INNER JOIN Staff_Tbl AS S ON S.Staffid = L.staff_id " &
-      " WHERE L.T_date = CAST(GETDATE() AS date) " &
-      ") " &
-      "SELECT Rec, Timelog, T_date, T_stat, Staffid, Fname, Mname, Lname, Extension " &
-      "FROM LatestLogs " &
-      "WHERE rn = 1 AND T_stat = 'IN' " &
-      "ORDER BY Timelog DESC"
+        Dim readonduty As String =
+            "WITH LatestLogs AS (" &
+            " SELECT L.Rec, L.staff_id, L.Timelog, L.T_date, L.T_stat, " &
+            " S.Staffid, S.Fname, S.Mname, S.Lname, S.Extension, " &
+            " ROW_NUMBER() OVER (PARTITION BY L.staff_id ORDER BY L.Timelog DESC, L.Rec DESC) AS rn " &
+            " FROM Emp_logs AS L " &
+            " INNER JOIN Staff_Tbl AS S ON S.Staffid = L.staff_id " &
+            " WHERE L.T_date = CAST(GETDATE() AS date) " &
+            ") " &
+            "SELECT Rec, Timelog, T_date, T_stat, Staffid, Fname, Mname, Lname, Extension " &
+            "FROM LatestLogs " &
+            "WHERE rn = 1 AND T_stat = 'IN' " &
+            "ORDER BY Timelog DESC"
 
         readLogs(readonduty)
     End Sub
 
     Private Sub Button4_Click(sender As Object, e As EventArgs) Handles Button4.Click
-        If DateTimePicker2.Value < DateTimePicker1.Value Then
+        If DateTimePicker2.Value.Date < DateTimePicker1.Value.Date Then
             MessageBox.Show("End date cannot be earlier than start date.", "Invalid Date Range", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Return
-        ElseIf DateTimePicker1.Value > DateTimePicker2.Value Then
-            MessageBox.Show("Start date cannot be later than end date.", "Invalid Date Range", MessageBoxButtons.OK, MessageBoxIcon.Warning)
-            Return
-        Else
-            If ComboBox1.SelectedItem Is Nothing Then
-                Dim readbydate As String = "Select L.Rec, L.T_date, L.Timelog, L.T_stat, S.Staffid, S.Fname, S.Mname, S.Lname, S.Extension
-                                            from Emp_logs as L Inner join Staff_Tbl as S on S.Staffid = L.staff_id where L.T_date BETWEEN
-                                            CAST('" & DateTimePicker1.Value & "' as date) AND CAST('" & DateTimePicker2.Value & "' as date)"
-                readLogs(readbydate)
-
-            ElseIf ComboBox1.SelectedIndex = 0 Then
-                Dim readbyid As String = "Select L.Rec, L.T_date, L.Timelog, L.T_stat, S.Staffid, S.Fname, S.Mname, S.Lname, S.Extension
-                                            from Emp_logs as L Inner join Staff_Tbl as S on S.Staffid = L.staff_id where L.T_date BETWEEN
-                                            CAST('" & DateTimePicker1.Value & "' as date) AND CAST('" & DateTimePicker2.Value & "' as date) AND S.Staffid like '%" & TextBox1.Text & "%'"
-                readLogs(readbyid)
-            ElseIf ComboBox1.SelectedIndex = 1 Then
-                Dim readbyname As String = "Select L.Rec, L.T_date, L.Timelog, L.T_stat, S.Staffid, S.Fname, S.Mname, S.Lname, S.Extension
-                                            from Emp_logs as L Inner join Staff_Tbl as S on S.Staffid = L.staff_id where L.T_date BETWEEN
-                                            CAST('" & DateTimePicker1.Value & "' as date) AND CAST('" & DateTimePicker2.Value & "' as date) AND (S.Fname + ' ' + S.Mname + ' ' + S.Lname) LIKE '%" & TextBox1.Text & "%'"
-                readLogs(readbyname)
-            ElseIf ComboBox1.SelectedIndex = 2 Then
-                Dim Status As String = "Select L.Rec, L.T_date, L.Timelog, L.T_stat, S.Staffid, S.Fname, S.Mname, S.Lname, S.Extension
-                                            from Emp_logs as L Inner join Staff_Tbl as S on S.Staffid = L.staff_id where L.T_date BETWEEN
-                                            CAST('" & DateTimePicker1.Value & "' as date) AND CAST('" & DateTimePicker2.Value & "' as date) AND L.T_stat  = '" & TextBox1.Text & "'"
-                readLogs(Status)
-            End If
         End If
+
+        Dim baseSql As String =
+            "SELECT L.Rec, L.T_date, L.Timelog, L.T_stat, S.Staffid, S.Fname, S.Mname, S.Lname, S.Extension " &
+            "FROM Emp_logs AS L " &
+            "INNER JOIN Staff_Tbl AS S ON S.Staffid = L.staff_id " &
+            "WHERE L.T_date BETWEEN @StartDate AND @EndDate"
+
+        Dim prms As New List(Of SqlParameter) From {
+            New SqlParameter("@StartDate", SqlDbType.Date) With {.Value = DateTimePicker1.Value.Date},
+            New SqlParameter("@EndDate", SqlDbType.Date) With {.Value = DateTimePicker2.Value.Date}
+        }
+
+        Dim searchText As String = TextBox1.Text.Trim()
+
+        If ComboBox1.SelectedItem IsNot Nothing Then
+            Select Case ComboBox1.SelectedIndex
+                Case 0
+                    baseSql &= " AND S.Staffid LIKE @SearchPattern"
+                    prms.Add(New SqlParameter("@SearchPattern", SqlDbType.VarChar, 100) With {.Value = "%" & searchText & "%"})
+                Case 1
+                    baseSql &= " AND LTRIM(RTRIM(CONCAT(S.Fname, ' ', S.Mname, ' ', S.Lname, ' ', S.Extension))) LIKE @SearchPattern"
+                    prms.Add(New SqlParameter("@SearchPattern", SqlDbType.VarChar, 200) With {.Value = "%" & searchText & "%"})
+                Case 2
+                    baseSql &= " AND L.T_stat = @StatusVal"
+                    prms.Add(New SqlParameter("@StatusVal", SqlDbType.VarChar, 20) With {.Value = searchText})
+            End Select
+        End If
+
+        baseSql &= " ORDER BY L.T_date DESC, L.Timelog DESC, L.Rec DESC"
+        readLogs(baseSql, prms)
     End Sub
 End Class

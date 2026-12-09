@@ -23,19 +23,29 @@ Partial Class PaymentHistory
     <System.Diagnostics.DebuggerStepThrough()> _
     Private Sub InitializeComponent()
         Me.components = New System.ComponentModel.Container()
-        Dim ReportDataSource1 As Microsoft.Reporting.WinForms.ReportDataSource = New Microsoft.Reporting.WinForms.ReportDataSource()
+        Dim ReportDataSource2 As Microsoft.Reporting.WinForms.ReportDataSource = New Microsoft.Reporting.WinForms.ReportDataSource()
+        Me.Payslip_tblBindingSource = New System.Windows.Forms.BindingSource(Me.components)
+        Me.DataSet1 = New CWMS.DataSet1()
         Me.DateTimePicker1 = New System.Windows.Forms.DateTimePicker()
         Me.Label1 = New System.Windows.Forms.Label()
         Me.Label2 = New System.Windows.Forms.Label()
         Me.DateTimePicker2 = New System.Windows.Forms.DateTimePicker()
         Me.Button1 = New System.Windows.Forms.Button()
-        Me.Payslip_tblBindingSource = New System.Windows.Forms.BindingSource(Me.components)
-        Me.DataSet1 = New CWMS.DataSet1()
         Me.ReportViewer1 = New Microsoft.Reporting.WinForms.ReportViewer()
         Me.Payslip_tblTableAdapter = New CWMS.DataSet1TableAdapters.Payslip_tblTableAdapter()
         CType(Me.Payslip_tblBindingSource, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.DataSet1, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.SuspendLayout()
+        '
+        'Payslip_tblBindingSource
+        '
+        Me.Payslip_tblBindingSource.DataMember = "Payslip_tbl"
+        Me.Payslip_tblBindingSource.DataSource = Me.DataSet1
+        '
+        'DataSet1
+        '
+        Me.DataSet1.DataSetName = "DataSet1"
+        Me.DataSet1.SchemaSerializationMode = System.Data.SchemaSerializationMode.IncludeSchema
         '
         'DateTimePicker1
         '
@@ -73,28 +83,18 @@ Partial Class PaymentHistory
         '
         'Button1
         '
-        Me.Button1.Location = New System.Drawing.Point(870, 22)
+        Me.Button1.Location = New System.Drawing.Point(816, 22)
         Me.Button1.Name = "Button1"
         Me.Button1.Size = New System.Drawing.Size(144, 23)
         Me.Button1.TabIndex = 4
         Me.Button1.Text = "Generate and Print"
         Me.Button1.UseVisualStyleBackColor = True
         '
-        'Payslip_tblBindingSource
-        '
-        Me.Payslip_tblBindingSource.DataMember = "Payslip_tbl"
-        Me.Payslip_tblBindingSource.DataSource = Me.DataSet1
-        '
-        'DataSet1
-        '
-        Me.DataSet1.DataSetName = "DataSet1"
-        Me.DataSet1.SchemaSerializationMode = System.Data.SchemaSerializationMode.IncludeSchema
-        '
         'ReportViewer1
         '
-        ReportDataSource1.Name = "DataSet1"
-        ReportDataSource1.Value = Me.Payslip_tblBindingSource
-        Me.ReportViewer1.LocalReport.DataSources.Add(ReportDataSource1)
+        ReportDataSource2.Name = "DataSet1"
+        ReportDataSource2.Value = Me.Payslip_tblBindingSource
+        Me.ReportViewer1.LocalReport.DataSources.Add(ReportDataSource2)
         Me.ReportViewer1.LocalReport.ReportEmbeddedResource = "CWMS.PaylsipReport.rdlc"
         Me.ReportViewer1.Location = New System.Drawing.Point(12, 51)
         Me.ReportViewer1.Name = "ReportViewer1"
@@ -117,8 +117,12 @@ Partial Class PaymentHistory
         Me.Controls.Add(Me.Label2)
         Me.Controls.Add(Me.Label1)
         Me.Controls.Add(Me.DateTimePicker1)
+        Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle
+        Me.MaximizeBox = False
+        Me.MinimizeBox = False
         Me.Name = "PaymentHistory"
-        Me.Text = "PaymentHistory"
+        Me.ShowIcon = False
+        Me.Text = "Payment History"
         CType(Me.Payslip_tblBindingSource, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.DataSet1, System.ComponentModel.ISupportInitialize).EndInit()
         Me.ResumeLayout(False)

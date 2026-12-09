@@ -86,6 +86,21 @@ Public Class SelectService
         End Property
     End Class
 
+    Private Function ResolveTargetTransactionForm() As Transaction
+        Dim ownerTrx As Transaction = TryCast(Me.Owner, Transaction)
+        If ownerTrx IsNot Nothing AndAlso Not ownerTrx.IsDisposed Then
+            Return ownerTrx
+        End If
+
+        Dim openTrx As Transaction = Application.OpenForms().OfType(Of Transaction)().
+            FirstOrDefault(Function(f) f.Visible AndAlso Not f.IsDisposed)
+        If openTrx IsNot Nothing Then
+            Return openTrx
+        End If
+
+        Return Transaction
+    End Function
+
     Private Function ResolveTargetPanel1() As Control
         Dim dashForm As Dashboard = Application.OpenForms().OfType(Of Dashboard)().FirstOrDefault()
         If dashForm IsNot Nothing AndAlso Not dashForm.IsDisposed Then
@@ -202,57 +217,91 @@ Public Class SelectService
     End Sub
 
     Sub readservice()
-        Dim i As Integer = Transaction.DataGridView1.CurrentRow.Index
+        Dim trx As Transaction = ResolveTargetTransactionForm()
+        Dim vehGrid As DataGridView = If(trx IsNot Nothing, trx.DataGridView1, Nothing)
+
+        Dim targetRow As DataGridViewRow = If(vehGrid IsNot Nothing, vehGrid.CurrentRow, Nothing)
+        If (targetRow Is Nothing OrElse targetRow.IsNewRow) AndAlso vehGrid IsNot Nothing AndAlso vehGrid.SelectedRows.Count > 0 Then
+            targetRow = vehGrid.SelectedRows.Cast(Of DataGridViewRow)().FirstOrDefault(Function(r) Not r.IsNewRow)
+        End If
+        If (targetRow Is Nothing OrElse targetRow.IsNewRow) AndAlso vehGrid IsNot Nothing Then
+            targetRow = vehGrid.Rows.Cast(Of DataGridViewRow)().FirstOrDefault(Function(r) Not r.IsNewRow)
+        End If
+        If targetRow Is Nothing OrElse targetRow.Index < 0 Then
+            MsgBox("Please select a vehicle first.", MsgBoxStyle.Exclamation, "No Vehicle Selected")
+            Return
+        End If
+
+        If sqlconn Is Nothing Then
+            Connect()
+        ElseIf sqlconn.State = ConnectionState.Closed Then
+            sqlconn.Open()
+        End If
+
+        Dim vType As String = If(targetRow.Cells(2).Value, "").ToString().Trim()
+        Dim vSize As String = If(targetRow.Cells(3).Value, "").ToString().Trim()
 
         DataGridView1.Rows.Clear()
-        str = "Select * from Service_tbl as S inner join Category_tbl as C on C.CAT = S.CAT where S.v_type = '" & Transaction.DataGridView1.Item(2, i).Value & "'"
-        cmd = New SqlCommand(str, sqlconn)
-        dr = cmd.ExecuteReader
+        str = "SELECT * FROM Service_tbl AS S INNER JOIN Category_tbl AS C ON C.CAT = S.CAT WHERE LTRIM(RTRIM(ISNULL(S.v_type, ''))) = @v_type"
+        Using cmdSvc As New SqlCommand(str, sqlconn)
+            cmdSvc.Parameters.AddWithValue("@v_type", vType)
+            Using drSvc As SqlDataReader = cmdSvc.ExecuteReader()
+                While drSvc.Read()
+                    Dim priceObj As Object = Nothing
+                    If String.Equals(vType, "2 Wheels", StringComparison.OrdinalIgnoreCase) AndAlso
+                       String.Equals(vSize, "Small", StringComparison.OrdinalIgnoreCase) Then
+                        priceObj = drSvc("v_small")
+                    ElseIf String.Equals(vType, "2 Wheels", StringComparison.OrdinalIgnoreCase) AndAlso
+                           String.Equals(vSize, "Large", StringComparison.OrdinalIgnoreCase) Then
+                        priceObj = drSvc("v_large")
+                    ElseIf String.Equals(vType, "4 Wheels", StringComparison.OrdinalIgnoreCase) AndAlso
+                           String.Equals(vSize, "Small", StringComparison.OrdinalIgnoreCase) Then
+                        priceObj = drSvc("v_small")
+                    ElseIf String.Equals(vType, "4 Wheels", StringComparison.OrdinalIgnoreCase) AndAlso
+                           String.Equals(vSize, "Medium", StringComparison.OrdinalIgnoreCase) Then
+                        priceObj = drSvc("v_medium")
+                    ElseIf String.Equals(vType, "4 Wheels", StringComparison.OrdinalIgnoreCase) AndAlso
+                           String.Equals(vSize, "Large", StringComparison.OrdinalIgnoreCase) Then
+                        priceObj = drSvc("v_large")
+                    ElseIf String.Equals(vType, "4 Wheels", StringComparison.OrdinalIgnoreCase) AndAlso
+                           (String.Equals(vSize, "Extra Large", StringComparison.OrdinalIgnoreCase) OrElse
+                            String.Equals(vSize, "XL", StringComparison.OrdinalIgnoreCase)) Then
+                        priceObj = drSvc("v_extra")
+                    End If
 
-        While dr.Read
-            If Transaction.DataGridView1.Item(2, i).Value.Equals("2 Wheels") And Transaction.DataGridView1.Item(3, i).Value.Equals("Small") Then
-                DataGridView1.Rows.Add(dr("SVC"), dr("Servicename"), dr("Category"), dr("v_type"), dr("v_small"), "Add")
-            ElseIf Transaction.DataGridView1.Item(2, i).Value.Equals("2 Wheels") And Transaction.DataGridView1.Item(3, i).Value.Equals("Large") Then
-                DataGridView1.Rows.Add(dr("SVC"), dr("Servicename"), dr("Category"), dr("v_type"), dr("v_large"), "Add")
-            ElseIf Transaction.DataGridView1.Item(2, i).Value.Equals("4 Wheels") And Transaction.DataGridView1.Item(3, i).Value.Equals("Small") Then
-                DataGridView1.Rows.Add(dr("SVC"), dr("Servicename"), dr("Category"), dr("v_type"), dr("v_small"), "Add")
-            ElseIf Transaction.DataGridView1.Item(2, i).Value.Equals("4 Wheels") And Transaction.DataGridView1.Item(3, i).Value.Equals("Medium") Then
-                DataGridView1.Rows.Add(dr("SVC"), dr("Servicename"), dr("Category"), dr("v_type"), dr("v_medium"), "Add")
-            ElseIf Transaction.DataGridView1.Item(2, i).Value.Equals("4 Wheels") And Transaction.DataGridView1.Item(3, i).Value.Equals("Large") Then
-                DataGridView1.Rows.Add(dr("SVC"), dr("Servicename"), dr("Category"), dr("v_type"), dr("v_large"), "Add")
-            ElseIf Transaction.DataGridView1.Item(2, i).Value.Equals("4 Wheels") And Transaction.DataGridView1.Item(3, i).Value.Equals("Extra Large") Then
-                DataGridView1.Rows.Add(dr("SVC"), dr("Servicename"), dr("Category"), dr("v_type"), dr("v_extra"), "Add")
-            End If
-        End While
-        dr.Close()
-        cmd.Dispose()
+                    If priceObj IsNot Nothing AndAlso Not IsDBNull(priceObj) Then
+                        DataGridView1.Rows.Add(
+                            drSvc("SVC"),
+                            drSvc("Servicename"),
+                            drSvc("Category"),
+                            drSvc("v_type"),
+                            priceObj,
+                            "Add"
+                        )
+                    End If
+                End While
+            End Using
+        End Using
     End Sub
 
     Private Sub DataGridView1_CellContentClick(sender As Object, e As DataGridViewCellEventArgs) Handles DataGridView1.CellContentClick
-        If e.ColumnIndex = 5 Then
+        If e.ColumnIndex = 5 AndAlso e.RowIndex >= 0 AndAlso Not DataGridView1.Rows(e.RowIndex).IsNewRow Then
+            Dim i As Integer = e.RowIndex
+            Dim trx As Transaction = ResolveTargetTransactionForm()
+            Dim targetGrid As DataGridView = If(trx IsNot Nothing, trx.DataGridView2, Nothing)
+            If targetGrid Is Nothing Then Return
 
-            Dim i As Integer = DataGridView1.CurrentRow.Index
-            Dim existing As Boolean = False
-            With Transaction
-                If .DataGridView2.Rows.Count = 0 Then
-                    .DataGridView2.Rows.Add(DataGridView1.Item(0, i).Value, DataGridView1.Item(1, i).Value, DataGridView1.Item(4, i).Value, "Remove")
-                    Transaction.updatetotals()
-                Else
-                    For Each x As DataGridViewRow In .DataGridView2.Rows
-                        If x.Cells(0).Value = DataGridView1.Item(0, i).Value Then
-                            existing = True
-                            Exit For
-                        End If
-                    Next
+            Dim newSvcCode As String = If(DataGridView1.Item(0, i).Value, "").ToString().Trim()
+            Dim existing As Boolean = targetGrid.Rows.Cast(Of DataGridViewRow)().
+                Any(Function(x) Not x.IsNewRow AndAlso
+                    String.Equals(If(x.Cells(0).Value, "").ToString().Trim(), newSvcCode, StringComparison.OrdinalIgnoreCase))
 
-                    If existing = True Then
-                        MsgBox("Service already exists", MsgBoxStyle.Critical, "duplicate service")
-                    Else
-                        .DataGridView2.Rows.Add(DataGridView1.Item(0, i).Value, DataGridView1.Item(1, i).Value, DataGridView1.Item(4, i).Value, "Remove")
-                        Transaction.updatetotals()
-                    End If
-                End If
-            End With
+            If existing Then
+                MsgBox("Service already exists", MsgBoxStyle.Critical, "duplicate service")
+            Else
+                targetGrid.Rows.Add(DataGridView1.Item(0, i).Value, DataGridView1.Item(1, i).Value, DataGridView1.Item(4, i).Value, "Remove")
+                trx.updatetotals()
+            End If
         End If
     End Sub
 

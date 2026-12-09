@@ -430,15 +430,34 @@ Public Class Staff_add
 
     Sub readfingerprint()
         DataGridView1.Rows.Clear()
-        Dim sql As String = "SELECT RecNo FROM dbo.FingerPirnt_tbl WITH (NOLOCK) WHERE Staff_id = @Staff_id"
-        Using cmd As SqlCommand = CreateCommand(sql, CommandType.Text)
-            cmd.Parameters.Add("@Staff_id", SqlDbType.VarChar, 50).Value = Txt_EmpID.Text.Trim()
-            Using dr As SqlDataReader = cmd.ExecuteReader()
-                While dr.Read()
-                    DataGridView1.Rows.Add(dr("RecNo"), "Delete")
-                End While
+        Dim empId As String = Txt_EmpID.Text.Trim()
+        If String.IsNullOrWhiteSpace(empId) Then Return
+
+        Dim sqlWithNote As String = "SELECT RecNo, FingerNote FROM dbo.FingerPirnt_tbl WITH (NOLOCK) WHERE Staff_id = @Staff_id ORDER BY RecNo ASC"
+        Dim sqlFallback As String = "SELECT RecNo FROM dbo.FingerPirnt_tbl WITH (NOLOCK) WHERE Staff_id = @Staff_id ORDER BY RecNo ASC"
+
+        Try
+            Using cmd As SqlCommand = CreateCommand(sqlWithNote, CommandType.Text)
+                cmd.Parameters.Add("@Staff_id", SqlDbType.VarChar, 50).Value = empId
+                Using dr As SqlDataReader = cmd.ExecuteReader()
+                    While dr.Read()
+                        Dim recNoStr As String = If(IsDBNull(dr("RecNo")), "", dr("RecNo").ToString().Trim())
+                        Dim fingerNoteStr As String = If(IsDBNull(dr("FingerNote")), "", dr("FingerNote").ToString().Trim())
+                        DataGridView1.Rows.Add(recNoStr, "Delete", fingerNoteStr)
+                    End While
+                End Using
             End Using
-        End Using
+        Catch ex As SqlException When ex.Number = 207
+            Using cmdFallback As SqlCommand = CreateCommand(sqlFallback, CommandType.Text)
+                cmdFallback.Parameters.Add("@Staff_id", SqlDbType.VarChar, 50).Value = empId
+                Using drFallback As SqlDataReader = cmdFallback.ExecuteReader()
+                    While drFallback.Read()
+                        Dim recNoStr As String = If(IsDBNull(drFallback("RecNo")), "", drFallback("RecNo").ToString().Trim())
+                        DataGridView1.Rows.Add(recNoStr, "Delete", "")
+                    End While
+                End Using
+            End Using
+        End Try
     End Sub
 
     Private Sub DeleteFingerprintsForCurrentStaff()
@@ -571,11 +590,15 @@ Public Class Staff_add
         If e.RowIndex >= 0 AndAlso e.ColumnIndex = 1 Then
             Dim confirm = MsgBox("Are you sure you want to delete this fingerprint record?", MsgBoxStyle.YesNo, "Confirm Delete")
             If confirm = MsgBoxResult.Yes Then
-                Dim sql As String = "DELETE FROM dbo.FingerPirnt_tbl WHERE RecNo = @RecNo"
-                Using cmd As SqlCommand = CreateCommand(sql, CommandType.Text)
-                    cmd.Parameters.Add("@RecNo", SqlDbType.VarChar, 50).Value = DataGridView1.Item(0, e.RowIndex).Value.ToString()
-                    cmd.ExecuteNonQuery()
-                End Using
+                Dim recNoVal As String = If(DataGridView1.Item(0, e.RowIndex).Value IsNot Nothing,
+                                        DataGridView1.Item(0, e.RowIndex).Value.ToString().Trim(), "")
+                If Not String.IsNullOrWhiteSpace(recNoVal) Then
+                    Dim sql As String = "DELETE FROM dbo.FingerPirnt_tbl WHERE RecNo = @RecNo"
+                    Using cmd As SqlCommand = CreateCommand(sql, CommandType.Text)
+                        cmd.Parameters.Add("@RecNo", SqlDbType.VarChar, 50).Value = recNoVal
+                        cmd.ExecuteNonQuery()
+                    End Using
+                End If
                 readfingerprint()
             End If
         End If

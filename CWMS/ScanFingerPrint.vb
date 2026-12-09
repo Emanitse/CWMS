@@ -167,6 +167,22 @@ Public Class ScanFingerPrint
         Return cmd
     End Function
 
+    Private Function HasActiveProgress(ByVal staffId As String) As Boolean
+        If String.IsNullOrWhiteSpace(staffId) Then Return False
+
+        Dim sql As String = "
+            SELECT COUNT(*)
+            FROM Service_progress WITH (NOLOCK)
+            WHERE Staffid = @Staffid
+              AND Status IN ('On Progress', 'On going', 'Waiting');"
+
+        Using cmdCheck As SqlCommand = CreateCommand(sql, CommandType.Text)
+            cmdCheck.Parameters.Add("@Staffid", SqlDbType.VarChar, 50).Value = staffId.Trim()
+            Dim activeCount As Integer = Convert.ToInt32(cmdCheck.ExecuteScalar())
+            Return activeCount > 0
+        End Using
+    End Function
+
     Private Sub InvokeUI(action As Action)
         If Me.IsDisposed OrElse Not Me.IsHandleCreated Then Return
         If Me.InvokeRequired Then
@@ -347,10 +363,22 @@ Public Class ScanFingerPrint
                              End If
 
                              checkstatus()
+
+                             If String.Equals(status, "OUT", StringComparison.OrdinalIgnoreCase) AndAlso
+                                HasActiveProgress(identifiedStaffId) Then
+                                 MessageBox.Show(
+                                     "Cannot time OUT while a service is still in progress." & vbCrLf &
+                                     "Name: " & identifiedName & vbCrLf &
+                                     " ",
+                                     "Time Out Blocked - Service In Progress",
+                                     MessageBoxButtons.OK,
+                                     MessageBoxIcon.Warning)
+                                 Return
+                             End If
+
                              savetimelogs()
 
-                             MessageBox.Show("Welcome back, " & identifiedName & vbCrLf &
-                                         "Staff ID: " & identifiedStaffId & vbCrLf &
+                             MessageBox.Show(" " & identifiedName & vbCrLf &
                                          "Status: " & status,
                                          "Verification Successful", MessageBoxButtons.OK, MessageBoxIcon.Information)
 

@@ -1,44 +1,10 @@
 ﻿Imports System.Data.SqlClient
 
 Public Class ServiceManagement
-    Private WithEvents btnExit As Button
     Private backdropBox As PictureBox
     Private isUpdatingLayout As Boolean = False
     Private isBackdropCaptured As Boolean = False
     Private isFiltering As Boolean = False
-
-    Private Sub InitializeExitButton()
-        If btnExit IsNot Nothing Then
-            PositionTopBarControls()
-            Return
-        End If
-
-        btnExit = New Button With {
-            .Name = "btnExit",
-            .Text = "✕",
-            .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold),
-            .Size = New Size(28, 24),
-            .BackColor = Color.IndianRed,
-            .ForeColor = Color.White,
-            .FlatStyle = FlatStyle.Flat,
-            .Cursor = Cursors.Hand,
-            .TabStop = False
-        }
-        btnExit.FlatAppearance.BorderSize = 0
-
-        Me.Controls.Add(btnExit)
-        btnExit.BringToFront()
-        PositionTopBarControls()
-    End Sub
-
-    Private Sub PositionTopBarControls()
-        If btnExit Is Nothing Then Return
-
-        Dim marginRight As Integer = 10
-        Dim topY As Integer = 6
-
-        btnExit.Location = New Point(Math.Max(10, Me.ClientSize.Width - btnExit.Width - marginRight), topY)
-    End Sub
 
     Private Sub CenterWithinParent()
         If Me.Parent Is Nothing Then Return
@@ -144,10 +110,6 @@ Public Class ServiceManagement
         End If
     End Sub
 
-    Private Sub ServiceManagement_Resize(sender As Object, e As EventArgs) Handles Me.Resize
-        PositionTopBarControls()
-    End Sub
-
     Private Sub ServiceManagement_VisibleChanged(sender As Object, e As EventArgs) Handles Me.VisibleChanged
         If isUpdatingLayout Then Return
         If Me.Visible AndAlso Me.Parent IsNot Nothing Then
@@ -162,25 +124,12 @@ Public Class ServiceManagement
         RemoveBackgroundBlur()
     End Sub
 
-    Private Sub btnExit_Click(sender As Object, e As EventArgs) Handles btnExit.Click
-        RemoveBackgroundBlur()
-
-        If Application.OpenForms().OfType(Of Dashboard)().Any() Then
-            Dashboard.Time.Show()
-            Dashboard.Dts.Show()
-            Dashboard.loadslots()
-        End If
-
-        Me.Close()
-    End Sub
-
     Private Sub Button3_Click(sender As Object, e As EventArgs) Handles Button3.Click
         Categorymanager.ShowDialog()
     End Sub
 
     Private Sub ServiceManagement_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Me.DoubleBuffered = True
-        InitializeExitButton()
         CenterWithinParent()
         EnsureBackgroundBlur()
 
@@ -200,28 +149,30 @@ Public Class ServiceManagement
     Sub serviceoption()
         Panel1.Controls.Clear()
 
+        Dim leftMargin As Integer = Math.Max(3, Button3.Location.X)
+        Dim barWidth As Integer = Math.Max(600, Panel1.ClientSize.Width - leftMargin - 6)
+
         Dim filterBar As New Panel With {
             .Name = "pnlFilterBar",
-            .Location = New Point(3, 2),
-            .Size = New Size(995, 36),
+            .Location = New Point(leftMargin, 4),
+            .Size = New Size(barWidth, 36),
             .BackColor = Color.FromArgb(241, 245, 249),
-            .BorderStyle = BorderStyle.FixedSingle
+            .BorderStyle = BorderStyle.FixedSingle,
+            .Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right
         }
-
-
 
         Dim lblCategory As New Label With {
             .Name = "lblcategory",
             .Text = "Category",
             .Font = New Font("Segoe UI", 8.5F, FontStyle.Regular),
             .ForeColor = Color.FromArgb(71, 85, 105),
-            .Location = New Point(56, 10),
+            .Location = New Point(12, 10),
             .AutoSize = True
         }
 
         Dim cbCategory As New ComboBox With {
             .Name = "cbcategory",
-            .Location = New Point(112, 7),
+            .Location = New Point(68, 7),
             .Size = New Size(155, 23),
             .Font = New Font("Segoe UI", 8.5F, FontStyle.Regular),
             .DropDownStyle = ComboBoxStyle.DropDownList
@@ -232,13 +183,13 @@ Public Class ServiceManagement
             .Text = "Vehicle Type",
             .Font = New Font("Segoe UI", 8.5F, FontStyle.Regular),
             .ForeColor = Color.FromArgb(71, 85, 105),
-            .Location = New Point(278, 10),
+            .Location = New Point(234, 10),
             .AutoSize = True
         }
 
         Dim cbType As New ComboBox With {
             .Name = "cbtype",
-            .Location = New Point(352, 7),
+            .Location = New Point(308, 7),
             .Size = New Size(125, 23),
             .Font = New Font("Segoe UI", 8.5F, FontStyle.Regular),
             .DropDownStyle = ComboBoxStyle.DropDownList
@@ -249,28 +200,28 @@ Public Class ServiceManagement
             .Text = "Search",
             .Font = New Font("Segoe UI", 8.5F, FontStyle.Regular),
             .ForeColor = Color.FromArgb(71, 85, 105),
-            .Location = New Point(488, 10),
+            .Location = New Point(444, 10),
             .AutoSize = True
         }
 
         Dim txtSearch As New TextBox With {
             .Name = "txtsearchservice",
-            .Location = New Point(534, 7),
+            .Location = New Point(490, 7),
             .Size = New Size(175, 22),
             .Font = New Font("Segoe UI", 8.5F, FontStyle.Regular)
         }
 
-
         Dim addservice As New Button With {
             .Name = "btn_addservice",
             .Text = "+ Add Service",
-            .Location = New Point(788, 6),
+            .Location = New Point(Math.Max(675, filterBar.Width - 205), 6),
             .Size = New Size(197, 24),
             .Font = New Font("Segoe UI", 8.5F, FontStyle.Bold),
             .BackColor = Color.RoyalBlue,
             .ForeColor = Color.White,
             .FlatStyle = FlatStyle.Flat,
-            .Cursor = Cursors.Hand
+            .Cursor = Cursors.Hand,
+            .Anchor = AnchorStyles.Top Or AnchorStyles.Right
         }
         addservice.FlatAppearance.BorderSize = 0
 
@@ -306,6 +257,9 @@ Public Class ServiceManagement
             isFiltering = False
         End Try
 
+        Dim gridTop As Integer = filterBar.Bottom + 5
+        Dim gridHeight As Integer = Math.Max(200, Panel1.ClientSize.Height - gridTop - 4)
+
         Dim datagridservice As New DataGridView With {
             .Name = "dgservice",
             .AllowUserToAddRows = False,
@@ -316,8 +270,9 @@ Public Class ServiceManagement
             .RowHeadersVisible = False,
             .BackgroundColor = Color.White,
             .BorderStyle = BorderStyle.FixedSingle,
-            .Location = New Point(3, 43),
-            .Size = New Size(995, 448)
+            .Location = New Point(leftMargin, gridTop),
+            .Size = New Size(barWidth, gridHeight),
+            .Anchor = AnchorStyles.Top Or AnchorStyles.Bottom Or AnchorStyles.Left Or AnchorStyles.Right
         }
 
         Dim btnedit As New DataGridViewButtonColumn With {
@@ -355,14 +310,12 @@ Public Class ServiceManagement
         AddHandler addservice.Click, AddressOf addservice_Click
         AddHandler datagridservice.CellClick, AddressOf datagridservice_CellClick
 
-        filterBar.Controls.Add(lblFilterPrefix)
         filterBar.Controls.Add(lblCategory)
         filterBar.Controls.Add(cbCategory)
         filterBar.Controls.Add(lblVehicleType)
         filterBar.Controls.Add(cbType)
         filterBar.Controls.Add(lblSearch)
         filterBar.Controls.Add(txtSearch)
-        filterBar.Controls.Add(btnReset)
         filterBar.Controls.Add(addservice)
 
         Panel1.Controls.Add(filterBar)

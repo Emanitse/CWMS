@@ -1,11 +1,20 @@
 ﻿Imports System.Data.SqlClient
 Imports System.Drawing.Drawing2D
 Imports System.Runtime.InteropServices
+Imports System.Text
 
 Public Class Dashboard
+    Private Const MaxAllowedSlots As Integer = 10
+    Private Const MinimumRemovableSlotCount As Integer = 6
+
     Private queuePanel As Panel
     Private queueHeader As Label
     Private flowQueueList As FlowLayoutPanel
+    Private btnAddSlot As System.Windows.Forms.Button
+    Private btnRemoveSlot As System.Windows.Forms.Button
+    Private pnlDailySummary As Panel
+    Private lblTodayCustomers As Label
+    Private lblTodayStaffOnDuty As Label
     Private allSlotsFull As Boolean = False
     Private currentBusinessDate As Date = Date.Today
     Private isModalDialogOpen As Boolean = False
@@ -32,11 +41,166 @@ Public Class Dashboard
         Return MyBase.ProcessCmdKey(msg, keyData)
     End Function
 
+    Private Function ReplaceIgnoreCase(ByVal source As String,
+                                       ByVal oldValue As String,
+                                       ByVal newValue As String) As String
+        If String.IsNullOrEmpty(source) OrElse String.IsNullOrEmpty(oldValue) Then
+            Return If(source, "")
+        End If
+
+        Dim sb As New StringBuilder(source.Length)
+        Dim startIndex As Integer = 0
+        Dim matchIndex As Integer = source.IndexOf(oldValue, startIndex, StringComparison.OrdinalIgnoreCase)
+
+        While matchIndex >= 0
+            sb.Append(source, startIndex, matchIndex - startIndex)
+            sb.Append(If(newValue, ""))
+            startIndex = matchIndex + oldValue.Length
+            matchIndex = source.IndexOf(oldValue, startIndex, StringComparison.OrdinalIgnoreCase)
+        End While
+
+        sb.Append(source, startIndex, source.Length - startIndex)
+        Return sb.ToString()
+    End Function
+
+    Private Function CanManageSlots() As Boolean
+        Dim allowedLevels As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {
+            "Owner",
+            "Manager",
+            "Admin",
+            "SuperAdmin"
+        }
+
+        Dim levelValue As String = ResolveCurrentUserLevel()
+        If String.IsNullOrWhiteSpace(levelValue) OrElse
+           String.Equals(levelValue.Trim(), "NULL", StringComparison.OrdinalIgnoreCase) Then
+            Return False
+        End If
+
+        Return allowedLevels.Contains(levelValue.Trim())
+    End Function
+
+    Private Function ResolveCurrentUserLevel() As String
+        For Each varName In {"Userlevel", "UserLevel", "userlevel", "UserRole", "Role", "CurrentRole", "CurrentUserLevel"}
+            Dim val As String = TryReadGlobalOrFormString(varName)
+            If Not String.IsNullOrWhiteSpace(val) AndAlso
+               Not String.Equals(val.Trim(), "NULL", StringComparison.OrdinalIgnoreCase) Then
+                Return val.Trim()
+            End If
+        Next
+
+        For Each frm As Form In Application.OpenForms
+            If frm Is Nothing OrElse frm.IsDisposed Then Continue For
+            For Each lbl In frm.Controls.OfType(Of Label)().Concat(
+                frm.Controls.Cast(Of Control)().SelectMany(Function(c) c.Controls.OfType(Of Label)()))
+                Dim txt As String = If(lbl.Text, "").Trim()
+                If String.Equals(txt, "Admin", StringComparison.OrdinalIgnoreCase) OrElse
+                   String.Equals(txt, "SuperAdmin", StringComparison.OrdinalIgnoreCase) OrElse
+                   String.Equals(txt, "Owner", StringComparison.OrdinalIgnoreCase) OrElse
+                   String.Equals(txt, "Manager", StringComparison.OrdinalIgnoreCase) OrElse
+                   String.Equals(txt, "Cashier", StringComparison.OrdinalIgnoreCase) Then
+                    Return txt
+                End If
+            Next
+        Next
+
+        Try
+            Dim userKey As String = ""
+            For Each keyName In {"Username", "UserName", "UserStamp", "User_id", "UserId", "UID", "Fname", "UserFname"}
+                userKey = TryReadGlobalOrFormString(keyName)
+                If Not String.IsNullOrWhiteSpace(userKey) Then
+                    Exit For
+                End If
+            Next
+
+            If Not String.IsNullOrWhiteSpace(userKey) Then
+                EnsureConnectionOpen()
+                Dim sql As String = "
+                    SELECT TOP 1 COALESCE(TRY_CONVERT(VARCHAR(100), Userlevel), '')
+                    FROM User_tbl
+                    WHERE Username = @UserKey
+                       OR CONVERT(VARCHAR(100), UserID) = @UserKey
+                       OR Fname = @UserKey;"
+
+                Using cmd As New SqlCommand(sql, sqlconn)
+                    cmd.Parameters.AddWithValue("@UserKey", userKey.Trim())
+                    Dim obj = cmd.ExecuteScalar()
+                    If obj IsNot Nothing AndAlso Not IsDBNull(obj) Then
+                        Return obj.ToString().Trim()
+                    End If
+                End Using
+            End If
+        Catch
+        End Try
+
+        Return ""
+    End Function
+
+    Private Function TryReadGlobalOrFormString(ByVal memberName As String) As String
+        Try
+            For Each frm As Form In Application.OpenForms
+                If frm Is Nothing OrElse frm.IsDisposed Then Continue For
+                Dim tForm = frm.GetType()
+                Dim prop = tForm.GetProperty(memberName, Reflection.BindingFlags.Public Or Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance Or Reflection.BindingFlags.Static Or Reflection.BindingFlags.IgnoreCase)
+                If prop IsNot Nothing Then
+                    Dim v = prop.GetValue(If(prop.GetGetMethod(True).IsStatic, Nothing, frm))
+                    If v IsNot Nothing AndAlso Not IsDBNull(v) Then Return v.ToString()
+                End If
+                Dim fld = tForm.GetField(memberName, Reflection.BindingFlags.Public Or Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance Or Reflection.BindingFlags.Static Or Reflection.BindingFlags.IgnoreCase)
+                If fld IsNot Nothing Then
+                    Dim v = fld.GetValue(If(fld.IsStatic, Nothing, frm))
+                    If v IsNot Nothing AndAlso Not IsDBNull(v) Then Return v.ToString()
+                End If
+            Next
+
+            For Each asm In AppDomain.CurrentDomain.GetAssemblies()
+                For Each t In asm.GetTypes()
+                    If Not (TypeOf t Is Object) Then Continue For
+                    Dim fld = t.GetField(memberName, Reflection.BindingFlags.Public Or Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Static Or Reflection.BindingFlags.IgnoreCase)
+                    If fld IsNot Nothing AndAlso fld.IsStatic Then
+                        Dim v = fld.GetValue(Nothing)
+                        If v IsNot Nothing AndAlso Not IsDBNull(v) Then Return v.ToString()
+                    End If
+                    Dim prop = t.GetProperty(memberName, Reflection.BindingFlags.Public Or Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Static Or Reflection.BindingFlags.IgnoreCase)
+                    If prop IsNot Nothing AndAlso prop.GetGetMethod(True) IsNot Nothing AndAlso prop.GetGetMethod(True).IsStatic Then
+                        Dim v = prop.GetValue(Nothing)
+                        If v IsNot Nothing AndAlso Not IsDBNull(v) Then Return v.ToString()
+                    End If
+                Next
+            Next
+        Catch
+        End Try
+
+        Return ""
+    End Function
+
     Private Function IsQueueEntryUnassigned(ByVal entry As QueueEntryInfo) As Boolean
         If entry Is Nothing Then Return True
         Dim sid As String = If(entry.StaffId, "").Trim()
         Return String.IsNullOrWhiteSpace(sid) OrElse
                String.Equals(sid, "QUEUE", StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    Private Function CleanEmployeeLabel(ByVal sid As String, ByVal fullName As String) As String
+        Dim cleanName As String = If(fullName, "").Trim()
+        If cleanName.StartsWith("EMP ", StringComparison.OrdinalIgnoreCase) OrElse
+           cleanName.StartsWith("EMP-", StringComparison.OrdinalIgnoreCase) OrElse
+           cleanName.StartsWith("EMP_", StringComparison.OrdinalIgnoreCase) Then
+            cleanName = cleanName.Substring(4).Trim()
+        End If
+
+        If Not String.IsNullOrWhiteSpace(cleanName) Then
+            Return cleanName
+        End If
+
+        Dim cleanId As String = If(sid, "").Trim()
+        If cleanId.StartsWith("EMP ", StringComparison.OrdinalIgnoreCase) OrElse
+           cleanId.StartsWith("EMP-", StringComparison.OrdinalIgnoreCase) OrElse
+           cleanId.StartsWith("EMP_", StringComparison.OrdinalIgnoreCase) Then
+            cleanId = cleanId.Substring(4).Trim()
+        End If
+
+        Return cleanId
     End Function
 
     Private Class QueueEntryInfo
@@ -129,6 +293,412 @@ Public Class Dashboard
         Using cmd As New SqlCommand(sql, sqlconn)
             cmd.ExecuteNonQuery()
         End Using
+    End Sub
+
+    Private Function GetExistingSlotNumbers() As HashSet(Of Integer)
+        EnsureConnectionOpen()
+        Dim existingNums As New HashSet(Of Integer)()
+
+        Dim sql As String = "SELECT Slot FROM slot_tbl WHERE Slot IS NOT NULL;"
+        Using cmd As New SqlCommand(sql, sqlconn)
+            Using reader As SqlDataReader = cmd.ExecuteReader()
+                While reader.Read()
+                    Dim rawSlot As String = reader("Slot").ToString().Trim()
+                    Dim numPart As String = ReplaceIgnoreCase(rawSlot, "Slot", "").Trim()
+                    Dim parsedNum As Integer
+                    If Integer.TryParse(numPart, parsedNum) AndAlso parsedNum > 0 Then
+                        existingNums.Add(parsedNum)
+                    End If
+                End While
+            End Using
+        End Using
+
+        Return existingNums
+    End Function
+
+    Private Function GetNextAvailableSlotNumber(ByVal existingNums As HashSet(Of Integer)) As Integer
+        For candidate As Integer = 1 To MaxAllowedSlots
+            If Not existingNums.Contains(candidate) Then
+                Return candidate
+            End If
+        Next
+        Return -1
+    End Function
+
+    Private Function GetHighestSlotName(ByVal existingNums As HashSet(Of Integer)) As String
+        If existingNums Is Nothing OrElse existingNums.Count = 0 Then Return ""
+        Dim highestNum As Integer = existingNums.Max()
+        Return $"Slot {highestNum}"
+    End Function
+
+    Private Function IsSlotCurrentlyInUse(ByVal slotName As String) As Boolean
+        If String.IsNullOrWhiteSpace(slotName) Then Return False
+        EnsureConnectionOpen()
+
+        Dim sql As String = "
+            SELECT CASE
+                WHEN EXISTS (
+                    SELECT 1 FROM slot_tbl
+                    WHERE Slot = @Slot AND LOWER(LTRIM(RTRIM(ISNULL(Status, '')))) = 'occupied'
+                )
+                OR EXISTS (
+                    SELECT 1 FROM Service_progress
+                    WHERE SlotNumber = @Slot AND Status IN ('On Progress', 'On going', 'Waiting')
+                )
+                THEN 1 ELSE 0
+            END;"
+
+        Using cmd As New SqlCommand(sql, sqlconn)
+            cmd.Parameters.AddWithValue("@Slot", slotName.Trim())
+            Return Convert.ToInt32(cmd.ExecuteScalar()) > 0
+        End Using
+    End Function
+
+    Private Sub RefreshSlotActionButtonsState(Optional ByVal currentSlotCount As Integer = -1)
+        Dim hasSlotPermission As Boolean = CanManageSlots()
+
+        If btnAddSlot IsNot Nothing AndAlso Not btnAddSlot.IsDisposed Then
+            btnAddSlot.Visible = hasSlotPermission
+        End If
+        If btnRemoveSlot IsNot Nothing AndAlso Not btnRemoveSlot.IsDisposed Then
+            btnRemoveSlot.Visible = hasSlotPermission
+        End If
+
+        If Not hasSlotPermission Then
+            Return
+        End If
+
+        Dim countToUse As Integer = currentSlotCount
+        Dim existingNums As HashSet(Of Integer) = Nothing
+
+        If countToUse < 0 Then
+            Try
+                existingNums = GetExistingSlotNumbers()
+                countToUse = existingNums.Count
+            Catch
+                countToUse = 0
+            End Try
+        End If
+
+        If btnAddSlot IsNot Nothing AndAlso Not btnAddSlot.IsDisposed Then
+            btnAddSlot.Text = "+ Add Slot"
+            btnAddSlot.BackColor = Color.White
+            btnAddSlot.Enabled = (countToUse < MaxAllowedSlots)
+        End If
+
+        If btnRemoveSlot IsNot Nothing AndAlso Not btnRemoveSlot.IsDisposed Then
+            btnRemoveSlot.Text = "- Remove Slot"
+            btnRemoveSlot.BackColor = Color.White
+            btnRemoveSlot.Enabled = (countToUse > MinimumRemovableSlotCount)
+        End If
+    End Sub
+
+    Private Sub EnsureSlotActionButtons()
+        If Not CanManageSlots() Then
+            If btnAddSlot IsNot Nothing AndAlso Not btnAddSlot.IsDisposed Then
+                btnAddSlot.Visible = False
+            End If
+            If btnRemoveSlot IsNot Nothing AndAlso Not btnRemoveSlot.IsDisposed Then
+                btnRemoveSlot.Visible = False
+            End If
+            Return
+        End If
+
+        Dim host As Control = If(FlowLayoutPanel1 IsNot Nothing AndAlso FlowLayoutPanel1.Parent IsNot Nothing,
+                               FlowLayoutPanel1.Parent,
+                               CType(Me, Control))
+
+        If btnAddSlot Is Nothing OrElse btnAddSlot.IsDisposed Then
+            Dim designerAdd = Me.Controls.Find("btnAddSlot", True).OfType(Of System.Windows.Forms.Button)().FirstOrDefault()
+            If designerAdd IsNot Nothing Then
+                btnAddSlot = designerAdd
+            Else
+                btnAddSlot = New System.Windows.Forms.Button With {
+                    .Name = "btnAddSlot",
+                    .Text = "+ Add Slot",
+                    .Font = New Font("Segoe UI", 8.5F, FontStyle.Bold),
+                    .Size = New Size(114, 24),
+                    .BackColor = Color.White,
+                    .FlatStyle = FlatStyle.Standard
+                }
+                host.Controls.Add(btnAddSlot)
+            End If
+            RemoveHandler btnAddSlot.Click, AddressOf AddSlotButton_Click
+            AddHandler btnAddSlot.Click, AddressOf AddSlotButton_Click
+        End If
+
+        If btnRemoveSlot Is Nothing OrElse btnRemoveSlot.IsDisposed Then
+            Dim designerRem = Me.Controls.Find("btnRemoveSlot", True).OfType(Of System.Windows.Forms.Button)().FirstOrDefault()
+            If designerRem IsNot Nothing Then
+                btnRemoveSlot = designerRem
+            Else
+                btnRemoveSlot = New System.Windows.Forms.Button With {
+                    .Name = "btnRemoveSlot",
+                    .Text = "- Remove Slot",
+                    .Font = New Font("Segoe UI", 8.5F, FontStyle.Bold),
+                    .Size = New Size(114, 24),
+                    .BackColor = Color.White,
+                    .FlatStyle = FlatStyle.Standard
+                }
+                host.Controls.Add(btnRemoveSlot)
+            End If
+            RemoveHandler btnRemoveSlot.Click, AddressOf RemoveSlotButton_Click
+            AddHandler btnRemoveSlot.Click, AddressOf RemoveSlotButton_Click
+        End If
+
+        PositionSlotActionButtons()
+        RefreshSlotActionButtonsState()
+    End Sub
+
+    Private Sub PositionSlotActionButtons()
+        If FlowLayoutPanel1 Is Nothing Then Return
+
+        PositionDailySummaryUI()
+
+        Dim btnHeight As Integer = 24
+        Dim gap As Integer = 6
+
+        Dim panelLeft As Integer
+        Dim panelWidth As Integer
+        Dim rowTop As Integer
+
+        If pnlDailySummary IsNot Nothing AndAlso Not pnlDailySummary.IsDisposed Then
+            panelLeft = pnlDailySummary.Left
+            panelWidth = Math.Max(234, pnlDailySummary.Width)
+            rowTop = pnlDailySummary.Top - btnHeight - 4
+        Else
+            panelWidth = 280
+            panelLeft = Math.Max(8, FlowLayoutPanel1.Right - panelWidth)
+            rowTop = FlowLayoutPanel1.Top - btnHeight - 4
+        End If
+
+        If rowTop < 4 Then
+            rowTop = 4
+        End If
+
+        Dim eachWidth As Integer = Math.Max(104, (panelWidth - gap) \ 2)
+        Dim remLeft As Integer = panelLeft
+        Dim addLeft As Integer = remLeft + eachWidth + gap
+
+        If btnRemoveSlot IsNot Nothing AndAlso Not btnRemoveSlot.IsDisposed Then
+            btnRemoveSlot.Size = New Size(eachWidth, btnHeight)
+            btnRemoveSlot.Location = New Point(remLeft, rowTop)
+            btnRemoveSlot.Visible = CanManageSlots()
+            btnRemoveSlot.BringToFront()
+        End If
+
+        If btnAddSlot IsNot Nothing AndAlso Not btnAddSlot.IsDisposed Then
+            btnAddSlot.Size = New Size(eachWidth, btnHeight)
+            btnAddSlot.Location = New Point(addLeft, rowTop)
+            btnAddSlot.Visible = CanManageSlots()
+            btnAddSlot.BringToFront()
+        End If
+    End Sub
+
+    Private Sub AddSlotButton_Click(sender As Object, e As EventArgs)
+        If isModalDialogOpen OrElse Not CanManageSlots() Then Return
+
+        Try
+            EnsureConnectionOpen()
+            Dim existingNums As HashSet(Of Integer) = GetExistingSlotNumbers()
+
+            If existingNums.Count >= MaxAllowedSlots Then
+                RefreshSlotActionButtonsState(existingNums.Count)
+                MessageBox.Show(
+                    $"Maximum of {MaxAllowedSlots} slots reached. You cannot add more than {MaxAllowedSlots} slots.",
+                    "Maximum Slots Reached",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information)
+                Return
+            End If
+
+            Dim nextNum As Integer = GetNextAvailableSlotNumber(existingNums)
+            If nextNum < 1 OrElse nextNum > MaxAllowedSlots Then
+                RefreshSlotActionButtonsState(existingNums.Count)
+                MessageBox.Show(
+                    $"Maximum of {MaxAllowedSlots} slots reached.",
+                    "Maximum Slots Reached",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information)
+                Return
+            End If
+
+            Dim newSlotName As String = $"Slot {nextNum}"
+            Dim insertSql As String = "INSERT INTO slot_tbl (Slot, Status) VALUES (@Slot, 'Available');"
+            Using cmd As New SqlCommand(insertSql, sqlconn)
+                cmd.Parameters.AddWithValue("@Slot", newSlotName)
+                cmd.ExecuteNonQuery()
+            End Using
+
+            loadslots()
+
+            If Application.OpenForms().OfType(Of Transaction)().Any() Then
+                Transaction.readslotavailable()
+            End If
+
+            MessageBox.Show($"{newSlotName} added.", "Slot Added", MessageBoxButtons.OK, MessageBoxIcon.Information)
+        Catch ex As Exception
+            MessageBox.Show("Error adding slot: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
+    End Sub
+
+    Private Sub RemoveSlotButton_Click(sender As Object, e As EventArgs)
+        If isModalDialogOpen OrElse Not CanManageSlots() Then Return
+
+        Try
+            EnsureConnectionOpen()
+            Dim existingNums As HashSet(Of Integer) = GetExistingSlotNumbers()
+
+            If existingNums.Count <= MinimumRemovableSlotCount Then
+                RefreshSlotActionButtonsState(existingNums.Count)
+                MessageBox.Show(
+                    $"Removing slots is locked when the slot count is {MinimumRemovableSlotCount} or less.",
+                    "Minimum Slots Locked",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information)
+                Return
+            End If
+
+            Dim targetSlotName As String = GetHighestSlotName(existingNums)
+            If String.IsNullOrWhiteSpace(targetSlotName) Then Return
+
+            If IsSlotCurrentlyInUse(targetSlotName) Then
+                MessageBox.Show(
+                    $"{targetSlotName} is currently occupied or in use. Complete or cancel its job first before removing.",
+                    "Slot In Use",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning)
+                Return
+            End If
+
+            Dim confirm = MessageBox.Show(
+                $"Remove {targetSlotName}?",
+                "Confirm Remove Slot",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question)
+
+            If confirm <> DialogResult.Yes Then Return
+
+            Dim deleteSql As String = "DELETE FROM slot_tbl WHERE Slot = @Slot;"
+            Using cmd As New SqlCommand(deleteSql, sqlconn)
+                cmd.Parameters.AddWithValue("@Slot", targetSlotName)
+                cmd.ExecuteNonQuery()
+            End Using
+
+            loadslots()
+
+            If Application.OpenForms().OfType(Of Transaction)().Any() Then
+                Transaction.readslotavailable()
+            End If
+
+            MessageBox.Show($"{targetSlotName} removed.", "Slot Removed", MessageBoxButtons.OK, MessageBoxIcon.Information)
+        Catch ex As Exception
+            MessageBox.Show("Error removing slot: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
+    End Sub
+
+    Private Sub SlotSetUnavailableButton_Click(sender As Object, e As EventArgs)
+        If isModalDialogOpen OrElse Not CanManageSlots() Then Return
+
+        Dim btn As System.Windows.Forms.Button = TryCast(sender, System.Windows.Forms.Button)
+        If btn Is Nothing Then Return
+
+        Dim slotName As String = If(btn.AccessibleDescription, "").Trim()
+        If String.IsNullOrWhiteSpace(slotName) Then Return
+
+        Try
+            EnsureConnectionOpen()
+
+            Dim checkSql As String = "
+                SELECT CASE
+                    WHEN EXISTS (
+                        SELECT 1 FROM Service_progress
+                        WHERE SlotNumber = @Slot AND Status IN ('On Progress', 'On going', 'Waiting')
+                    )
+                    OR EXISTS (
+                        SELECT 1 FROM slot_tbl
+                        WHERE Slot = @Slot AND LOWER(LTRIM(RTRIM(ISNULL(Status, '')))) = 'occupied'
+                    )
+                    THEN 1 ELSE 0
+                END;"
+
+            Using cmdCheck As New SqlCommand(checkSql, sqlconn)
+                cmdCheck.Parameters.AddWithValue("@Slot", slotName)
+                If Convert.ToInt32(cmdCheck.ExecuteScalar()) > 0 Then
+                    MessageBox.Show(
+                        $"{slotName} is currently occupied or in progress. Complete or cancel its job first.",
+                        "Slot In Use",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning)
+                    Return
+                End If
+            End Using
+
+            Dim updSql As String = "UPDATE slot_tbl SET Status = 'Unavailable' WHERE Slot = @Slot;"
+            Using cmdUpd As New SqlCommand(updSql, sqlconn)
+                cmdUpd.Parameters.AddWithValue("@Slot", slotName)
+                cmdUpd.ExecuteNonQuery()
+            End Using
+
+            loadslots()
+
+            If Application.OpenForms().OfType(Of Transaction)().Any() Then
+                Transaction.readslotavailable()
+            End If
+        Catch ex As Exception
+            MessageBox.Show("Error setting slot to Unavailable: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
+    End Sub
+
+    Private Sub SlotRestoreAvailable_DoubleClick(sender As Object, e As EventArgs)
+        If isModalDialogOpen OrElse Not CanManageSlots() Then Return
+
+        Dim ctrl As Control = TryCast(sender, Control)
+        If ctrl Is Nothing Then Return
+
+        Dim slotName As String = If(ctrl.AccessibleDescription, "").Trim()
+        If String.IsNullOrWhiteSpace(slotName) Then Return
+
+        Try
+            EnsureConnectionOpen()
+
+            Dim statusSql As String = "SELECT TOP 1 ISNULL(Status, '') FROM slot_tbl WHERE Slot = @Slot;"
+            Dim currentStatus As String = ""
+            Using cmdStatus As New SqlCommand(statusSql, sqlconn)
+                cmdStatus.Parameters.AddWithValue("@Slot", slotName)
+                Dim obj = cmdStatus.ExecuteScalar()
+                If obj IsNot Nothing AndAlso Not IsDBNull(obj) Then
+                    currentStatus = obj.ToString().Trim()
+                End If
+            End Using
+
+            If Not String.Equals(currentStatus, "Unavailable", StringComparison.OrdinalIgnoreCase) Then
+                Return
+            End If
+
+            isModalDialogOpen = True
+            Dim confirm As DialogResult
+            Try
+                confirm = MessageBox.Show(
+                    $"Make {slotName} Available again?",
+                    "Restore Slot Available",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question)
+            Finally
+                isModalDialogOpen = False
+            End Try
+
+            If confirm <> DialogResult.Yes Then Return
+
+            updateslot(slotName)
+            loadslots()
+
+            If Application.OpenForms().OfType(Of Transaction)().Any() Then
+                Transaction.readslotavailable()
+            End If
+        Catch ex As Exception
+            MessageBox.Show("Error making slot Available: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
     End Sub
 
     Private Sub InitializeStaffAvailableWatcher()
@@ -245,7 +815,7 @@ Public Class Dashboard
 
                     availStaff.Add(New StaffChoiceItem With {
                         .StaffId = sid,
-                        .DisplayText = $"{sid} - {fullName}"
+                        .DisplayText = CleanEmployeeLabel(sid, fullName)
                     })
                 End While
             End Using
@@ -258,7 +828,12 @@ Public Class Dashboard
         EnsureConnectionOpen()
         Dim slots As New List(Of String)()
 
-        Dim sql As String = "SELECT Slot FROM slot_tbl WHERE Status = 'Available' ORDER BY Slot ASC"
+        Dim sql As String = "
+            SELECT Slot
+            FROM slot_tbl
+            WHERE Status = 'Available'
+            ORDER BY TRY_CAST(REPLACE(LTRIM(RTRIM(Slot)), 'Slot', '') AS INT), Slot ASC"
+
         Using cmd As New SqlCommand(sql, sqlconn)
             Using reader As SqlDataReader = cmd.ExecuteReader()
                 While reader.Read()
@@ -290,7 +865,7 @@ Public Class Dashboard
                 dlg.MinimizeBox = False
 
                 Dim lblInfo As New Label With {
-                    .Text = $"Vehicle [{plateDisplay}] (TR: {trNumber})",
+                    .Text = $"Vehicle [{plateDisplay}]",
                     .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold),
                     .Location = New Point(16, 14),
                     .Size = New Size(320, 22)
@@ -378,7 +953,7 @@ Public Class Dashboard
 
                 Dim locationText As String = If(isAlreadyInSlot, $"waiting in {entry.SlotNumber}", "waiting in Queue")
                 Dim lblHeader As New Label With {
-                    .Text = $"Staff available for [{plateDisplay}] ({locationText}, TR: {entry.TRNumber})",
+                    .Text = $"Staff available for [{plateDisplay}] ({locationText})",
                     .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold),
                     .Location = New Point(16, 14),
                     .Size = New Size(380, 34)
@@ -467,7 +1042,7 @@ Public Class Dashboard
                     entry.StaffId = chosenStaff.StaffId
 
                     If chosenOption.StartsWith("Move to ", StringComparison.OrdinalIgnoreCase) Then
-                        Dim targetSlotName As String = chosenOption.Substring("Move to ".Length).Trim()
+                        Dim targetSlotName As String = ReplaceIgnoreCase(chosenOption, "Move to ", "").Trim()
                         If isAlreadyInSlot AndAlso Not String.Equals(targetSlotName, entry.SlotNumber, StringComparison.OrdinalIgnoreCase) Then
                             updateslot(entry.SlotNumber)
                         End If
@@ -492,6 +1067,30 @@ Public Class Dashboard
             isModalDialogOpen = False
             isStaffAssignPopupShowing = False
         End Try
+    End Sub
+
+    Private Sub OpenTransactionServiceEditor(ByVal trNumber As String)
+        Dim cleanTr As String = If(trNumber, "").Trim()
+        If String.IsNullOrWhiteSpace(cleanTr) Then Return
+
+        Dim trxForm As Transaction = Application.OpenForms().OfType(Of Transaction)().FirstOrDefault()
+        If trxForm Is Nothing OrElse trxForm.IsDisposed Then
+            trxForm = New Transaction()
+        End If
+        trxForm.OpenEditServiceForTransaction(cleanTr, Me)
+    End Sub
+
+    Private Sub SlotChangeServiceButton_Click(sender As Object, e As EventArgs)
+        Dim btn As System.Windows.Forms.Button = DirectCast(sender, System.Windows.Forms.Button)
+        Dim targetTrNumber As String = If(btn.AccessibleDescription, "").Trim()
+        OpenTransactionServiceEditor(targetTrNumber)
+    End Sub
+
+    Private Sub QueueChangeServiceButton_Click(sender As Object, e As EventArgs)
+        Dim btn As System.Windows.Forms.Button = DirectCast(sender, System.Windows.Forms.Button)
+        Dim entry As QueueEntryInfo = TryCast(btn.Tag, QueueEntryInfo)
+        If entry Is Nothing Then Return
+        OpenTransactionServiceEditor(entry.TRNumber)
     End Sub
 
     Private Sub SlotAssignStaffButton_Click(sender As Object, e As EventArgs)
@@ -893,7 +1492,7 @@ Public Class Dashboard
         Try
             MessageBox.Show(
                 Me,
-                $"Vehicle [{cleanPlate}] (TR: {cleanTr}) has been placed in {cleanSlot} and is Waiting for Staff.",
+                $"Vehicle [{cleanPlate}] is Waiting for Staff in {cleanSlot}.",
                 "Waiting for Staff",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information)
@@ -930,6 +1529,8 @@ Public Class Dashboard
         ResetSlotsForNewDay(onlyPreviousDays:=True)
 
         InitializeQueueUI()
+        EnsureSlotActionButtons()
+        InitializeDailySummaryUI()
         loadslots()
         InitializeStaffAvailableWatcher()
     End Sub
@@ -953,6 +1554,8 @@ Public Class Dashboard
                 Transaction.readavailablestaff()
                 Transaction.readvehicle()
             End If
+        Else
+            RefreshDailySummaryCounts()
         End If
     End Sub
 
@@ -980,7 +1583,8 @@ Public Class Dashboard
 
                 UPDATE slot_tbl
                 SET Status = 'Available'
-                WHERE Slot NOT IN (
+                WHERE LOWER(LTRIM(RTRIM(ISNULL(Status, '')))) <> 'unavailable'
+                  AND Slot NOT IN (
                     SELECT DISTINCT SlotNumber
                     FROM Service_progress
                     WHERE Status IN ('On Progress', 'On going', 'Waiting')
@@ -995,7 +1599,8 @@ Public Class Dashboard
                 WHERE Status IN ('On Progress', 'On going', 'On Queue', 'Waiting');
 
                 UPDATE slot_tbl
-                SET Status = 'Available';"
+                SET Status = 'Available'
+                WHERE LOWER(LTRIM(RTRIM(ISNULL(Status, '')))) <> 'unavailable';"
         End If
 
         Try
@@ -1071,7 +1676,7 @@ Public Class Dashboard
             Staff_register.Hide()
         End If
 
-        For Each frm As Form In {Payment, GenTransaction, GenEmReport, Staff_logs, Start, Customer_Manager, ServiceManagement, GenComReport, CommissionSumRep}
+        For Each frm As Form In {Payment, GenTransaction, GenEmReport, Staff_logs, Start, Customer_Manager, ServiceManagement, GenComReport, CommissionSumRep, UserManagement}
             If frm IsNot Nothing AndAlso Not frm.IsDisposed Then
                 frm.Close()
             End If
@@ -1079,8 +1684,10 @@ Public Class Dashboard
 
         Time.Show()
         Dts.Show()
+        EnsureSlotActionButtons()
         loadslots()
         PositionQueuePanelBesideFlow()
+        PositionDailySummaryUI()
     End Sub
 
     Private Sub Button6_Click(sender As Object, e As EventArgs) Handles Button6.Click
@@ -1100,6 +1707,8 @@ Public Class Dashboard
     Private Sub FlowLayoutPanel1_Resize(sender As Object, e As EventArgs) Handles FlowLayoutPanel1.Resize
         LayoutSlotPanels()
         PositionQueuePanelBesideFlow()
+        PositionSlotActionButtons()
+        PositionDailySummaryUI()
     End Sub
 
     Private Sub LayoutSlotPanels()
@@ -1126,19 +1735,31 @@ Public Class Dashboard
                 Dim btnHeight As Integer = Math.Max(22, Math.Min(28, pnl.ClientSize.Height \ 4))
                 Dim actionBtnTop As Integer = Math.Max(26, Math.Min(30, pnl.ClientSize.Height - btnHeight - 30))
 
+                Dim hasAssignBtn As Boolean = pnl.Controls.OfType(Of System.Windows.Forms.Button)().Any(Function(b) CStr(b.Tag) = "AssignStaffBtn")
+                Dim hasReceiptBtn As Boolean = pnl.Controls.OfType(Of System.Windows.Forms.Button)().Any(Function(b) CStr(b.Tag) = "ShowReceiptBtn")
+
                 For Each child As Control In pnl.Controls
                     If TypeOf child Is System.Windows.Forms.Button Then
-                        If CStr(child.Tag) = "AssignStaffBtn" Then
+                        If CStr(child.Tag) = "ChangeServiceBtn" Then
+                            child.Size = New Size(98, 22)
+                            Dim rightAnchor As Integer = If(hasAssignBtn, 298, If(hasReceiptBtn, 214, 110))
+                            child.Location = New Point(Math.Max(12, pnl.ClientSize.Width - rightAnchor), actionBtnTop)
+                            child.BringToFront()
+                        ElseIf CStr(child.Tag) = "AssignStaffBtn" Then
                             child.Size = New Size(86, 22)
-                            child.Location = New Point(Math.Max(12, pnl.ClientSize.Width - 184), actionBtnTop)
+                            child.Location = New Point(Math.Max(12, pnl.ClientSize.Width - 196), actionBtnTop)
                             child.BringToFront()
                         ElseIf CStr(child.Tag) = "CancelSlotBtn" Then
                             child.Size = New Size(82, 22)
-                            child.Location = New Point(Math.Max(12, pnl.ClientSize.Width - 94), actionBtnTop)
+                            child.Location = New Point(Math.Max(12, pnl.ClientSize.Width - 102), actionBtnTop)
                             child.BringToFront()
                         ElseIf CStr(child.Tag) = "ShowReceiptBtn" Then
                             child.Size = New Size(94, 22)
-                            child.Location = New Point(Math.Max(12, pnl.ClientSize.Width - 106), actionBtnTop)
+                            child.Location = New Point(Math.Max(12, pnl.ClientSize.Width - 112), actionBtnTop)
+                            child.BringToFront()
+                        ElseIf CStr(child.Tag) = "SlotMaintBtn" Then
+                            child.Height = 20
+                            child.Location = New Point(Math.Max(12, pnl.ClientSize.Width - child.Width - 12), actionBtnTop)
                             child.BringToFront()
                         Else
                             child.Height = btnHeight
@@ -1195,6 +1816,166 @@ Public Class Dashboard
         PositionQueuePanelBesideFlow()
     End Sub
 
+    Private Sub InitializeDailySummaryUI()
+        Dim host As Control = If(FlowLayoutPanel1 IsNot Nothing AndAlso FlowLayoutPanel1.Parent IsNot Nothing,
+                               FlowLayoutPanel1.Parent,
+                               CType(Me, Control))
+
+        If pnlDailySummary Is Nothing OrElse pnlDailySummary.IsDisposed Then
+            pnlDailySummary = New Panel With {
+                .Name = "pnlDailySummary",
+                .Size = New Size(280, 32),
+                .BackColor = Color.FromArgb(232, 241, 250),
+                .BorderStyle = BorderStyle.FixedSingle
+            }
+
+            lblTodayCustomers = New Label With {
+                .Name = "lblTodayCustomers",
+                .Text = "Customers Today: 0",
+                .Font = New Font("Segoe UI", 8.5F, FontStyle.Bold),
+                .ForeColor = Color.Black,
+                .Location = New Point(10, 7),
+                .AutoSize = True
+            }
+
+            lblTodayStaffOnDuty = New Label With {
+                .Name = "lblTodayStaffOnDuty",
+                .Text = "Staff On Duty: 0",
+                .Font = New Font("Segoe UI", 8.5F, FontStyle.Bold),
+                .ForeColor = Color.Black,
+                .Location = New Point(155, 7),
+                .AutoSize = True
+            }
+
+            pnlDailySummary.Controls.Add(lblTodayCustomers)
+            pnlDailySummary.Controls.Add(lblTodayStaffOnDuty)
+            host.Controls.Add(pnlDailySummary)
+        End If
+
+        PositionDailySummaryUI()
+        RefreshDailySummaryCounts()
+
+    End Sub
+
+
+
+    Private Sub PositionDailySummaryUI()
+        If pnlDailySummary Is Nothing OrElse pnlDailySummary.IsDisposed Then Return
+
+        Dim sumHeight As Integer = 32
+        Dim gap As Integer = 6
+        Dim minQueueSpace As Integer = 200
+        Dim buttonRowSpace As Integer = If(CanManageSlots(), 30, 0)
+
+        Dim panelWidth As Integer = If(queuePanel IsNot Nothing AndAlso Not queuePanel.IsDisposed,
+                                       Math.Max(240, queuePanel.Width),
+                                       280)
+        Dim panelLeft As Integer = If(queuePanel IsNot Nothing AndAlso Not queuePanel.IsDisposed,
+                                      queuePanel.Left,
+                                      If(FlowLayoutPanel1 IsNot Nothing, Math.Max(8, FlowLayoutPanel1.Right - panelWidth), 8))
+
+        Dim flowTop As Integer = If(FlowLayoutPanel1 IsNot Nothing, FlowLayoutPanel1.Top, 8)
+        Dim flowBottom As Integer = If(FlowLayoutPanel1 IsNot Nothing, FlowLayoutPanel1.Bottom, flowTop + sumHeight + gap + minQueueSpace)
+
+        Dim maxSummaryTop As Integer = flowBottom - minQueueSpace - gap - sumHeight
+        Dim desiredSummaryTop As Integer = flowTop - sumHeight - gap
+        Dim minSummaryTop As Integer = 4 + buttonRowSpace
+
+        Dim sumTop As Integer
+        If maxSummaryTop >= minSummaryTop Then
+            sumTop = Math.Max(minSummaryTop, Math.Min(desiredSummaryTop, maxSummaryTop))
+        Else
+            sumTop = Math.Max(4, maxSummaryTop)
+        End If
+
+        pnlDailySummary.Size = New Size(panelWidth, sumHeight)
+        pnlDailySummary.Location = New Point(panelLeft, sumTop)
+        pnlDailySummary.BringToFront()
+
+        If lblTodayCustomers IsNot Nothing AndAlso lblTodayStaffOnDuty IsNot Nothing Then
+            lblTodayCustomers.Location = New Point(12, 7)
+            lblTodayStaffOnDuty.Location = New Point(Math.Max(155, (panelWidth \ 2) + 6), 7)
+        End If
+    End Sub
+
+    Private Sub RefreshDailySummaryCounts()
+        If lblTodayCustomers Is Nothing OrElse lblTodayStaffOnDuty Is Nothing Then Return
+        If lblTodayCustomers.IsDisposed OrElse lblTodayStaffOnDuty.IsDisposed Then Return
+
+        Dim customerCount As Integer = 0
+        Dim staffOnDutyCount As Integer = 0
+
+        Try
+            EnsureConnectionOpen()
+            EnsureStagedQueueTableExists()
+
+            Dim custSql As String = "
+                SELECT COUNT(DISTINCT KeyVal)
+                FROM (
+                    SELECT LTRIM(RTRIM(CAST(T.TransactionNumber AS VARCHAR(100)))) AS KeyVal
+                    FROM Transaction_tbl AS T
+                    WHERE CAST(T.TransactionDate AS date) = CAST(GETDATE() AS date)
+                      AND LOWER(LTRIM(RTRIM(ISNULL(CAST(T.TransactionNumber AS VARCHAR(100)), '')))) <> ''
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM Service_progress AS SP
+                          WHERE SP.TRNumber = T.TransactionNumber
+                            AND LOWER(LTRIM(RTRIM(ISNULL(SP.Status, '')))) = 'cancelled'
+                      )
+
+                    UNION
+
+                    SELECT LTRIM(RTRIM(CAST(SP.TRNumber AS VARCHAR(100)))) AS KeyVal
+                    FROM Service_progress AS SP
+                    LEFT JOIN Staged_Queue_Transactions AS SQ ON SQ.TRNumber = SP.TRNumber
+                    WHERE LOWER(LTRIM(RTRIM(ISNULL(SP.Status, '')))) IN ('on progress', 'on going', 'on queue', 'waiting')
+                      AND (
+                          SQ.TRNumber IS NULL
+                          OR CAST(SQ.CreatedAt AS date) = CAST(GETDATE() AS date)
+                      )
+                      AND LTRIM(RTRIM(ISNULL(CAST(SP.TRNumber AS VARCHAR(100)), ''))) <> ''
+                ) AS TodayCustomers;"
+
+            Using cmdCust As New SqlCommand(custSql, sqlconn)
+                Dim objCust = cmdCust.ExecuteScalar()
+                If objCust IsNot Nothing AndAlso Not IsDBNull(objCust) Then
+                    customerCount = Convert.ToInt32(objCust)
+                End If
+            End Using
+
+            Dim staffSql As String = "
+                WITH LatestLogs AS (
+                    SELECT
+                        E.staff_id,
+                        E.T_stat,
+                        ROW_NUMBER() OVER (PARTITION BY E.staff_id ORDER BY E.Timelog DESC, E.Rec DESC) AS rn
+                    FROM Emp_logs AS E
+                    WHERE E.T_date = CAST(GETDATE() AS date)
+                )
+                SELECT COUNT(DISTINCT LL.staff_id)
+                FROM LatestLogs AS LL
+                INNER JOIN Staff_Tbl AS S ON S.Staffid = LL.staff_id
+                WHERE LL.rn = 1
+                  AND UPPER(LTRIM(RTRIM(ISNULL(LL.T_stat, '')))) = 'IN'
+                  AND LOWER(LTRIM(RTRIM(ISNULL(S.Status, '')))) NOT IN ('resigned', 'resign');"
+
+            Using cmdStaff As New SqlCommand(staffSql, sqlconn)
+                Dim objStaff = cmdStaff.ExecuteScalar()
+                If objStaff IsNot Nothing AndAlso Not IsDBNull(objStaff) Then
+                    staffOnDutyCount = Convert.ToInt32(objStaff)
+                End If
+            End Using
+        Catch
+        End Try
+
+        lblTodayCustomers.Text = $"Customers Today: {customerCount}"
+        lblTodayStaffOnDuty.Text = $"Staff On Duty: {staffOnDutyCount}"
+        lblTodayCustomers.ForeColor = Color.Black
+        lblTodayStaffOnDuty.ForeColor = Color.Black
+        lblTodayCustomers.Text = $"Customers Today: {customerCount}"
+        lblTodayStaffOnDuty.Text = $"Staff On Duty: {staffOnDutyCount}"
+    End Sub
+
     Private Sub PositionQueuePanelBesideFlow()
         If queuePanel Is Nothing OrElse FlowLayoutPanel1 Is Nothing Then Return
 
@@ -1205,18 +1986,37 @@ Public Class Dashboard
         Dim parentWidth As Integer = If(FlowLayoutPanel1.Parent IsNot Nothing, FlowLayoutPanel1.Parent.ClientSize.Width, Me.ClientSize.Width)
         Dim remainingWidth As Integer = parentWidth - (FlowLayoutPanel1.Right + gap) - 12
         Dim desiredQueueWidth As Integer = Math.Max(minQueueWidth, Math.Min(maxQueueWidth, Math.Max(minQueueWidth, remainingWidth)))
-        Dim fullHeight As Integer = Math.Max(200, FlowLayoutPanel1.Bottom - FlowLayoutPanel1.Top)
 
         queuePanel.Location = New Point(FlowLayoutPanel1.Right + gap, FlowLayoutPanel1.Top)
-        queuePanel.Size = New Size(desiredQueueWidth, fullHeight)
+        queuePanel.Size = New Size(desiredQueueWidth, Math.Max(200, FlowLayoutPanel1.Bottom - FlowLayoutPanel1.Top))
+
+        PositionDailySummaryUI()
+
+        Dim verticalGap As Integer = 6
+        Dim queueTop As Integer = FlowLayoutPanel1.Top
+        If pnlDailySummary IsNot Nothing AndAlso Not pnlDailySummary.IsDisposed Then
+            queueTop = pnlDailySummary.Bottom + verticalGap
+        End If
+
+        Dim maximizedHeight As Integer = Math.Max(200, FlowLayoutPanel1.Bottom - queueTop)
+        queuePanel.Location = New Point(FlowLayoutPanel1.Right + gap, queueTop)
+        queuePanel.Size = New Size(desiredQueueWidth, maximizedHeight)
+        queuePanel.BringToFront()
 
         If flowQueueList IsNot Nothing Then
             flowQueueList.Location = New Point(12, 42)
-            flowQueueList.Size = New Size(Math.Max(120, queuePanel.ClientSize.Width - 24), Math.Max(120, queuePanel.ClientSize.Height - 54))
+            flowQueueList.Size = New Size(Math.Max(120, queuePanel.ClientSize.Width - 24),
+                                          Math.Max(120, queuePanel.ClientSize.Height - 54))
 
             For Each itemCtrl As Control In flowQueueList.Controls
                 itemCtrl.Width = Math.Max(100, flowQueueList.ClientSize.Width - 24)
             Next
+        End If
+    End Sub
+
+    Public Sub MarkQueueTransactionAsKnown(ByVal trNumber As String)
+        If Not String.IsNullOrWhiteSpace(trNumber) Then
+            knownQueueTransactions.Add(trNumber.Trim())
         End If
     End Sub
 
@@ -1242,7 +2042,6 @@ Public Class Dashboard
 
         Dim queueCount As Integer = 0
         Dim activeQueueTRs As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
-        Dim newlyQueuedEntries As New List(Of QueueEntryInfo)()
 
         Using cmdQ As New SqlCommand(qSql, sqlconn)
             Using reader As SqlDataReader = cmdQ.ExecuteReader()
@@ -1260,10 +2059,7 @@ Public Class Dashboard
 
                     If Not String.IsNullOrWhiteSpace(entry.TRNumber) Then
                         activeQueueTRs.Add(entry.TRNumber)
-                        If Not knownQueueTransactions.Contains(entry.TRNumber) Then
-                            knownQueueTransactions.Add(entry.TRNumber)
-                            newlyQueuedEntries.Add(entry)
-                        End If
+                        knownQueueTransactions.Add(entry.TRNumber)
                     End If
 
                     Dim cardWidth As Integer = Math.Max(120, flowQueueList.ClientSize.Width - 24)
@@ -1282,8 +2078,13 @@ Public Class Dashboard
                         .AutoSize = True
                     }
 
+                    Dim staffDisplay As String = If(String.IsNullOrWhiteSpace(entry.StaffName) OrElse
+                                                    String.Equals(entry.StaffId, "QUEUE", StringComparison.OrdinalIgnoreCase),
+                                                    "Unassigned",
+                                                    CleanEmployeeLabel(entry.StaffId, entry.StaffName))
+
                     Dim lblSub As New Label With {
-                        .Text = $"Staff: {If(String.IsNullOrWhiteSpace(entry.StaffName) OrElse String.Equals(entry.StaffId, "QUEUE", StringComparison.OrdinalIgnoreCase), "Unassigned", entry.StaffName)} ({entry.TRNumber})",
+                        .Text = $"Staff: {staffDisplay}",
                         .Font = New Font("Segoe UI", 8.5F, FontStyle.Regular),
                         .ForeColor = Color.DimGray,
                         .Location = New Point(8, 26),
@@ -1292,19 +2093,29 @@ Public Class Dashboard
 
                     Dim btnToSlot As New System.Windows.Forms.Button With {
                         .Text = "Move to Slot",
-                        .Font = New Font("Segoe UI", 8.5F, FontStyle.Bold),
-                        .Size = New Size(96, 26),
+                        .Font = New Font("Segoe UI", 8.0F, FontStyle.Bold),
+                        .Size = New Size(82, 26),
                         .Location = New Point(8, 52),
                         .BackColor = Color.FromArgb(185, 211, 238),
                         .Tag = entry
                     }
                     AddHandler btnToSlot.Click, AddressOf QueueMoveToSlot_Click
 
+                    Dim btnChangeSvcQueue As New System.Windows.Forms.Button With {
+                        .Text = "Change Service",
+                        .Font = New Font("Segoe UI", 8.0F, FontStyle.Bold),
+                        .Size = New Size(96, 26),
+                        .Location = New Point(94, 52),
+                        .BackColor = Color.FromArgb(255, 243, 205),
+                        .Tag = entry
+                    }
+                    AddHandler btnChangeSvcQueue.Click, AddressOf QueueChangeServiceButton_Click
+
                     Dim btnEditQueue As New System.Windows.Forms.Button With {
-                        .Text = "Cancel Queue",
-                        .Font = New Font("Segoe UI", 8.5F, FontStyle.Regular),
-                        .Size = New Size(104, 26),
-                        .Location = New Point(110, 52),
+                        .Text = "Cancel",
+                        .Font = New Font("Segoe UI", 8.0F, FontStyle.Regular),
+                        .Size = New Size(58, 26),
+                        .Location = New Point(194, 52),
                         .BackColor = Color.Gainsboro,
                         .Tag = entry
                     }
@@ -1313,13 +2124,13 @@ Public Class Dashboard
                     card.Controls.Add(lblTitle)
                     card.Controls.Add(lblSub)
                     card.Controls.Add(btnToSlot)
+                    card.Controls.Add(btnChangeSvcQueue)
                     card.Controls.Add(btnEditQueue)
                     flowQueueList.Controls.Add(card)
                 End While
             End Using
         End Using
 
-        ' Prune transactions that left the queue so re-queueing can notify if needed
         knownQueueTransactions.IntersectWith(activeQueueTRs)
 
         queueHeader.Text = $"Queue ({queueCount})"
@@ -1329,17 +2140,6 @@ Public Class Dashboard
         Else
             queueHeader.ForeColor = Color.Black
             queuePanel.BackColor = Color.FromArgb(240, 245, 250)
-        End If
-
-        If hasLoadedSlotsOnce Then
-            For Each newEntry In newlyQueuedEntries
-                Dim plateDisplay As String = If(String.IsNullOrWhiteSpace(newEntry.PlateNumber), "VID " & newEntry.VID, newEntry.PlateNumber)
-                MessageBox.Show(
-                    $"Vehicle [{plateDisplay}] (TR: {newEntry.TRNumber}) has been added to the Queue.",
-                    "Added to Queue",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information)
-            Next
         End If
     End Sub
 
@@ -1355,7 +2155,7 @@ Public Class Dashboard
             confirmDlg.MinimizeBox = False
 
             Dim lblMessage As New Label With {
-                .Text = $"Put vehicle [{plateDisplay}] (TR: {trNumber}) into {targetSlot}?",
+                .Text = $"Put vehicle [{plateDisplay}] into {targetSlot}?",
                 .Font = New Font("Segoe UI", 9.5F, FontStyle.Bold),
                 .Location = New Point(16, 18),
                 .Size = New Size(310, 46)
@@ -1390,7 +2190,11 @@ Public Class Dashboard
 
     Private Function GetFirstAvailableSlot() As String
         EnsureConnectionOpen()
-        Dim sql As String = "SELECT TOP 1 Slot FROM slot_tbl WHERE Status = 'Available' ORDER BY Slot ASC"
+        Dim sql As String = "
+            SELECT TOP 1 Slot
+            FROM slot_tbl
+            WHERE Status = 'Available'
+            ORDER BY TRY_CAST(REPLACE(LTRIM(RTRIM(Slot)), 'Slot', '') AS INT), Slot ASC"
         Using cmd As New SqlCommand(sql, sqlconn)
             Dim obj = cmd.ExecuteScalar()
             If obj Is Nothing OrElse IsDBNull(obj) Then Return ""
@@ -1438,7 +2242,7 @@ Public Class Dashboard
 
                     availStaff.Add(New StaffChoiceItem With {
                         .StaffId = sid,
-                        .DisplayText = $"{sid} - {fullName}"
+                        .DisplayText = CleanEmployeeLabel(sid, fullName)
                     })
                 End While
             End Using
@@ -1459,7 +2263,7 @@ Public Class Dashboard
                 dlg.MinimizeBox = False
 
                 Dim lblInfo As New Label With {
-                    .Text = $"Vehicle [{plateDisplay}] (TR: {trNumber}) -> {targetSlot}",
+                    .Text = $"Vehicle [{plateDisplay}] -> {targetSlot}",
                     .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold),
                     .Location = New Point(16, 14),
                     .Size = New Size(340, 22)
@@ -1562,7 +2366,7 @@ Public Class Dashboard
                 Transaction.readvehicle()
             End If
 
-            MessageBox.Show($"{plateDisplay} has been moved to {targetSlot}.", "Assigned to Slot", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            MessageBox.Show($"Vehicle [{plateDisplay}] moved to {targetSlot}.", "Moved to Slot", MessageBoxButtons.OK, MessageBoxIcon.Information)
         Catch ex As Exception
             MessageBox.Show("Error moving queued customer to slot: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
         End Try
@@ -1613,7 +2417,8 @@ Public Class Dashboard
 
     Private Sub QueueEditDelete_Click(sender As Object, e As EventArgs)
         Dim btn As System.Windows.Forms.Button = DirectCast(sender, System.Windows.Forms.Button)
-        Dim entry As QueueEntryInfo = DirectCast(btn.Tag, QueueEntryInfo)
+        Dim entry As QueueEntryInfo = TryCast(btn.Tag, QueueEntryInfo)
+        If entry Is Nothing Then Return
 
         Using dlg As New Form()
             dlg.Text = "Cancel Queue Item"
@@ -1624,21 +2429,26 @@ Public Class Dashboard
             dlg.MinimizeBox = False
 
             Dim lblInfo As New Label With {
-                .Text = $"Vehicle: {If(String.IsNullOrWhiteSpace(entry.PlateNumber), "VID " & entry.VID, entry.PlateNumber)}  |  TR: {entry.TRNumber}",
+                .Text = $"Vehicle: {If(String.IsNullOrWhiteSpace(entry.PlateNumber), "VID " & entry.VID, entry.PlateNumber)}",
                 .Font = New Font("Segoe UI", 9, FontStyle.Bold),
                 .Location = New Point(14, 14),
                 .AutoSize = True
             }
 
             Dim lblStaff As New Label With {
-                .Text = "Staff ID:",
+                .Text = "Staff:",
                 .Font = New Font("Segoe UI", 9),
                 .Location = New Point(14, 46),
                 .AutoSize = True
             }
 
+            Dim staffLabelText As String = If(String.IsNullOrWhiteSpace(entry.StaffName) OrElse
+                                              String.Equals(entry.StaffId, "QUEUE", StringComparison.OrdinalIgnoreCase),
+                                              "Unassigned",
+                                              CleanEmployeeLabel(entry.StaffId, entry.StaffName))
+
             Dim txtStaff As New TextBox With {
-                .Text = entry.StaffId,
+                .Text = staffLabelText,
                 .Font = New Font("Segoe UI", 9),
                 .Location = New Point(80, 43),
                 .Size = New Size(230, 24),
@@ -1778,13 +2588,12 @@ Public Class Dashboard
         End If
     End Sub
 
-
-
     Public Sub MarkWaitingTransactionAsNotified(ByVal trNumber As String)
         If Not String.IsNullOrWhiteSpace(trNumber) Then
             knownWaitingTransactions.Add(trNumber.Trim())
         End If
     End Sub
+
     Sub loadslots()
         If sqlconn Is Nothing OrElse String.IsNullOrWhiteSpace(sqlconn.ConnectionString) Then
             Connect()
@@ -1792,6 +2601,7 @@ Public Class Dashboard
 
         EnsureConnectionOpen()
         EnsureStagedQueueTableExists()
+        EnsureSlotActionButtons()
 
         Dim slotQuery As String = "
         SELECT
@@ -1815,7 +2625,7 @@ Public Class Dashboard
             ON D.rec = B.VID
         LEFT JOIN Staged_Queue_Transactions AS SQ WITH (NOLOCK)
             ON SQ.TRNumber = B.TRNumber
-        ORDER BY A.Slot ASC;"
+        ORDER BY TRY_CAST(REPLACE(LTRIM(RTRIM(A.Slot)), 'Slot', '') AS INT), A.Slot ASC;"
 
         Try
             Dim rows As New List(Of Tuple(Of String, String, String, String, String, Boolean))()
@@ -1845,12 +2655,13 @@ Public Class Dashboard
 
             Dim totalSlots As Integer = 0
             Dim availableSlots As Integer = 0
+            Dim canManage As Boolean = CanManageSlots()
             Dim activeWaitingTRs As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
             Dim newlyWaitingEntries As New List(Of Tuple(Of String, String, String))()
 
             For Each row In rows
                 Dim slotRaw As String = row.Item1
-                Dim slotNum As String = slotRaw.Replace("Slot", "").Trim()
+                Dim slotNum As String = ReplaceIgnoreCase(slotRaw, "Slot", "").Trim()
                 Dim rawStatus As String = row.Item2
                 Dim staff As String = row.Item3
                 Dim plate As String = row.Item4
@@ -1861,8 +2672,9 @@ Public Class Dashboard
                     receiptEligibleTransactions.Add(trNumber)
                 End If
 
+                Dim isUnavailable As Boolean = String.Equals(rawStatus, "Unavailable", StringComparison.OrdinalIgnoreCase)
                 Dim isAvailable As Boolean = String.Equals(rawStatus, "Available", StringComparison.OrdinalIgnoreCase)
-                Dim isJobInProgress As Boolean = Not isAvailable
+                Dim isJobInProgress As Boolean = Not isAvailable AndAlso Not isUnavailable
                 Dim isWaitingForStaff As Boolean = isJobInProgress AndAlso
                     (String.IsNullOrWhiteSpace(staff) OrElse String.Equals(rawStatus, "Waiting", StringComparison.OrdinalIgnoreCase))
 
@@ -1875,8 +2687,12 @@ Public Class Dashboard
                     End If
                 End If
 
-                Dim displayStatus As String = If(isAvailable, "Available", If(isWaitingForStaff, "Waiting", "On Progress"))
-                Dim statusColor As Color = If(isAvailable, Color.Black, If(isWaitingForStaff, Color.DarkGoldenrod, Color.Green))
+                Dim displayStatus As String = If(isUnavailable, "Unavailable",
+                                              If(isAvailable, "Available",
+                                              If(isWaitingForStaff, "Waiting", "On Progress")))
+                Dim statusColor As Color = If(isUnavailable, Color.Firebrick,
+                                             If(isAvailable, Color.Black,
+                                             If(isWaitingForStaff, Color.DarkGoldenrod, Color.Green)))
 
                 Dim canShowReceiptOnSlot As Boolean = isJobInProgress AndAlso
                                                       Not isWaitingForStaff AndAlso
@@ -1890,17 +2706,25 @@ Public Class Dashboard
 
                 Dim pnl As New Panel With {
                     .Size = New Size(220, 110),
-                    .BackColor = Color.FromArgb(185, 211, 238),
+                    .BackColor = If(isUnavailable, Color.FromArgb(230, 232, 236), Color.FromArgb(185, 211, 238)),
                     .BorderStyle = BorderStyle.FixedSingle,
-                    .Margin = New Padding(4)
+                    .Margin = New Padding(4),
+                    .AccessibleDescription = "Slot " & slotNum
                 }
+                If isUnavailable AndAlso canManage Then
+                    AddHandler pnl.DoubleClick, AddressOf SlotRestoreAvailable_DoubleClick
+                End If
 
                 Dim lblPlate As New Label With {
-                    .Text = If(isAvailable, "Plate Number", plate),
+                    .Text = If(isUnavailable, "Under Maintenance", If(isAvailable, "Plate Number", plate)),
                     .Font = New Font("Segoe UI", 10, FontStyle.Bold),
                     .Location = New Point(12, 8),
-                    .AutoSize = True
+                    .AutoSize = True,
+                    .AccessibleDescription = "Slot " & slotNum
                 }
+                If isUnavailable AndAlso canManage Then
+                    AddHandler lblPlate.DoubleClick, AddressOf SlotRestoreAvailable_DoubleClick
+                End If
 
                 Dim lblStatus As New Label With {
                     .Text = displayStatus,
@@ -1908,23 +2732,35 @@ Public Class Dashboard
                     .ForeColor = statusColor,
                     .Location = New Point(135, 10),
                     .AutoSize = True,
-                    .Tag = "StatusLabel"
+                    .Tag = "StatusLabel",
+                    .AccessibleDescription = "Slot " & slotNum
                 }
+                If isUnavailable AndAlso canManage Then
+                    AddHandler lblStatus.DoubleClick, AddressOf SlotRestoreAvailable_DoubleClick
+                End If
 
                 Dim lblStaff As New Label With {
-                    .Text = If(isAvailable, "Staff Name", If(isWaitingForStaff, "Waiting for Staff", staff)),
+                    .Text = If(isUnavailable, "Double-click to set Available",
+                               If(isAvailable, "Staff Name",
+                               If(isWaitingForStaff, "Waiting for Staff", staff))),
                     .Font = New Font("Segoe UI", 9, FontStyle.Regular),
                     .Location = New Point(12, 30),
-                    .AutoSize = True
+                    .AutoSize = True,
+                    .AccessibleDescription = "Slot " & slotNum
                 }
+                If isUnavailable AndAlso canManage Then
+                    AddHandler lblStaff.DoubleClick, AddressOf SlotRestoreAvailable_DoubleClick
+                End If
+
+                Dim canCompleteSlot As Boolean = isJobInProgress AndAlso Not isWaitingForStaff
 
                 Dim btnSlot As New System.Windows.Forms.Button With {
                     .Text = "Slot " & slotNum,
                     .Size = New Size(194, 24),
                     .Location = New Point(12, 54),
-                    .BackColor = If(isJobInProgress, Color.White, Color.LightGray),
+                    .BackColor = If(canCompleteSlot, Color.White, Color.LightGray),
                     .FlatStyle = FlatStyle.Standard,
-                    .Enabled = isJobInProgress,
+                    .Enabled = canCompleteSlot,
                     .Tag = slotNum
                 }
                 AddHandler btnSlot.Click, AddressOf SlotButton_Click
@@ -1933,12 +2769,27 @@ Public Class Dashboard
                 pnl.Controls.Add(lblStatus)
                 pnl.Controls.Add(lblStaff)
 
+                If isJobInProgress AndAlso Not String.IsNullOrWhiteSpace(trNumber) Then
+                    Dim btnChangeService As New System.Windows.Forms.Button With {
+                        .Text = "Change Service",
+                        .Font = New Font("Segoe UI", 8.0F, FontStyle.Bold),
+                        .Size = New Size(98, 22),
+                        .Location = New Point(Math.Max(12, pnl.ClientSize.Width - If(isWaitingForStaff, 298, If(canShowReceiptOnSlot, 214, 110))), 28),
+                        .BackColor = Color.FromArgb(255, 243, 205),
+                        .Tag = "ChangeServiceBtn"
+                    }
+                    btnChangeService.AccessibleDescription = trNumber
+                    AddHandler btnChangeService.Click, AddressOf SlotChangeServiceButton_Click
+                    pnl.Controls.Add(btnChangeService)
+                    btnChangeService.BringToFront()
+                End If
+
                 If isWaitingForStaff Then
                     Dim btnAssignStaff As New System.Windows.Forms.Button With {
                         .Text = "Assign Staff",
                         .Font = New Font("Segoe UI", 8.0F, FontStyle.Bold),
                         .Size = New Size(86, 22),
-                        .Location = New Point(12, 28),
+                        .Location = New Point(Math.Max(12, pnl.ClientSize.Width - 196), 28),
                         .BackColor = Color.FromArgb(255, 236, 179),
                         .Tag = "AssignStaffBtn"
                     }
@@ -1951,7 +2802,7 @@ Public Class Dashboard
                         .Text = "Cancel",
                         .Font = New Font("Segoe UI", 8.0F, FontStyle.Regular),
                         .Size = New Size(82, 22),
-                        .Location = New Point(104, 28),
+                        .Location = New Point(Math.Max(12, pnl.ClientSize.Width - 102), 28),
                         .BackColor = Color.LightCoral,
                         .Tag = "CancelSlotBtn"
                     }
@@ -1964,7 +2815,7 @@ Public Class Dashboard
                         .Text = "Show receipt",
                         .Font = New Font("Segoe UI", 8.0F, FontStyle.Bold),
                         .Size = New Size(94, 22),
-                        .Location = New Point(112, 28),
+                        .Location = New Point(Math.Max(12, pnl.ClientSize.Width - 112), 28),
                         .BackColor = Color.FromArgb(212, 237, 218),
                         .Tag = "ShowReceiptBtn"
                     }
@@ -1972,6 +2823,37 @@ Public Class Dashboard
                     AddHandler btnShowReceipt.Click, AddressOf SlotShowReceiptButton_Click
                     pnl.Controls.Add(btnShowReceipt)
                     btnShowReceipt.BringToFront()
+                ElseIf canManage Then
+                    If isAvailable Then
+                        Dim btnMiniUnavailable As New System.Windows.Forms.Button With {
+                            .Text = "?",
+                            .Font = New Font("Segoe UI", 8.5F, FontStyle.Bold),
+                            .Size = New Size(26, 20),
+                            .Location = New Point(Math.Max(12, pnl.ClientSize.Width - 38), 28),
+                            .BackColor = Color.White,
+                            .ForeColor = Color.Firebrick,
+                            .Tag = "SlotMaintBtn",
+                            .AccessibleDescription = "Slot " & slotNum
+                        }
+                        AddHandler btnMiniUnavailable.Click, AddressOf SlotSetUnavailableButton_Click
+                        AddHandler btnMiniUnavailable.DoubleClick, AddressOf SlotRestoreAvailable_DoubleClick
+                        pnl.Controls.Add(btnMiniUnavailable)
+                        btnMiniUnavailable.BringToFront()
+                    ElseIf isUnavailable Then
+                        Dim btnMiniAvailable As New System.Windows.Forms.Button With {
+                            .Text = "↺",
+                            .Font = New Font("Segoe UI", 8.5F, FontStyle.Bold),
+                            .Size = New Size(32, 20),
+                            .Location = New Point(Math.Max(12, pnl.ClientSize.Width - 44), 28),
+                            .BackColor = Color.White,
+                            .ForeColor = Color.DarkGreen,
+                            .Tag = "SlotMaintBtn",
+                            .AccessibleDescription = "Slot " & slotNum
+                        }
+                        AddHandler btnMiniAvailable.DoubleClick, AddressOf SlotRestoreAvailable_DoubleClick
+                        pnl.Controls.Add(btnMiniAvailable)
+                        btnMiniAvailable.BringToFront()
+                    End If
                 End If
 
                 pnl.Controls.Add(btnSlot)
@@ -1985,6 +2867,10 @@ Public Class Dashboard
             LayoutSlotPanels()
             LoadQueuedCustomers()
             PositionQueuePanelBesideFlow()
+            PositionSlotActionButtons()
+            PositionDailySummaryUI()
+            RefreshSlotActionButtonsState(totalSlots)
+            RefreshDailySummaryCounts()
             knownWaitingTransactions.IntersectWith(activeWaitingTRs)
 
             If hasLoadedSlotsOnce AndAlso Me.Visible AndAlso Not isModalDialogOpen Then
@@ -2192,5 +3078,9 @@ Public Class Dashboard
 
     Private Sub Button10_Click(sender As Object, e As EventArgs) Handles Button10.Click
         ShowChildFormInPanel(UserManagement, Staff_register, Payment, GenTransaction, GenEmReport, GenComReport, CommissionSumRep, Staff_logs, Start, Customer_Manager)
+    End Sub
+
+    Private Sub Panel1_Paint(sender As Object, e As PaintEventArgs) Handles Panel1.Paint
+
     End Sub
 End Class

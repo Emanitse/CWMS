@@ -1,52 +1,9 @@
 ﻿Imports Microsoft.Reporting.WinForms
 
 Public Class GenComReport
-    Private WithEvents btnExit As Button
     Private backdropBox As PictureBox
     Private isUpdatingLayout As Boolean = False
     Private isBackdropCaptured As Boolean = False
-
-    Private Sub InitializeExitButton()
-        If btnExit IsNot Nothing Then
-            PositionTopBarControls()
-            Return
-        End If
-
-        btnExit = New Button With {
-            .Name = "btnExit",
-            .Text = "✕",
-            .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold),
-            .Size = New Size(28, 24),
-            .BackColor = Color.IndianRed,
-            .ForeColor = Color.White,
-            .FlatStyle = FlatStyle.Flat,
-            .Cursor = Cursors.Hand,
-            .TabStop = False
-        }
-        btnExit.FlatAppearance.BorderSize = 0
-
-        Me.Controls.Add(btnExit)
-        btnExit.BringToFront()
-        PositionTopBarControls()
-    End Sub
-
-    Private Sub PositionTopBarControls()
-        If btnExit Is Nothing Then Return
-
-        Dim marginRight As Integer = 10
-        Dim topY As Integer = 6
-
-        btnExit.Location = New Point(Math.Max(10, Me.ClientSize.Width - btnExit.Width - marginRight), topY)
-
-        If Button1 IsNot Nothing Then
-            Dim gap As Integer = 8
-            Dim maxButtonRight As Integer = btnExit.Left - gap
-            If Button1.Right > maxButtonRight Then
-                Button1.Left = Math.Max(10, maxButtonRight - Button1.Width)
-            End If
-            Button1.Top = topY + ((btnExit.Height - Button1.Height) \ 2)
-        End If
-    End Sub
 
     Private Sub CenterWithinParent()
         If Me.Parent Is Nothing Then Return
@@ -152,13 +109,8 @@ Public Class GenComReport
         End If
     End Sub
 
-    Private Sub GenComReport_Resize(sender As Object, e As EventArgs) Handles Me.Resize
-        PositionTopBarControls()
-    End Sub
-
     Private Sub GenComReport_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Me.DoubleBuffered = True
-        InitializeExitButton()
         CenterWithinParent()
         EnsureBackgroundBlur()
     End Sub
@@ -175,18 +127,12 @@ Public Class GenComReport
 
     Private Sub GenComReport_FormClosing(sender As Object, e As FormClosingEventArgs) Handles Me.FormClosing
         RemoveBackgroundBlur()
-    End Sub
-
-    Private Sub btnExit_Click(sender As Object, e As EventArgs) Handles btnExit.Click
-        RemoveBackgroundBlur()
 
         If Application.OpenForms().OfType(Of Dashboard)().Any() Then
             Dashboard.Time.Show()
             Dashboard.Dts.Show()
             Dashboard.loadslots()
         End If
-
-        Me.Close()
     End Sub
 
     Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
@@ -200,6 +146,4 @@ Public Class GenComReport
         ReportViewer1.LocalReport.SetParameters(parameterfname)
         Me.ReportViewer1.RefreshReport()
     End Sub
-
-
 End Class

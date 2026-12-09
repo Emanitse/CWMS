@@ -101,7 +101,7 @@ Partial Class GenComReport
         '
         Me.Button1.Location = New System.Drawing.Point(689, 26)
         Me.Button1.Name = "Button1"
-        Me.Button1.Size = New System.Drawing.Size(194, 23)
+        Me.Button1.Size = New System.Drawing.Size(194, 20)
         Me.Button1.TabIndex = 5
         Me.Button1.Text = "Generate Report"
         Me.Button1.UseVisualStyleBackColor = True
@@ -117,9 +117,12 @@ Partial Class GenComReport
         Me.Controls.Add(Me.DateTimePicker2)
         Me.Controls.Add(Me.DateTimePicker1)
         Me.Controls.Add(Me.ReportViewer1)
-        Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None
+        Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle
         Me.Location = New System.Drawing.Point(100, 100)
+        Me.MaximizeBox = False
+        Me.MinimizeBox = False
         Me.Name = "GenComReport"
+        Me.ShowIcon = False
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen
         Me.Text = "Generate Commission Report"
         CType(Me.Transaction_tblBindingSource, System.ComponentModel.ISupportInitialize).EndInit()

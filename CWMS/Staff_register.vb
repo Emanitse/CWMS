@@ -6,7 +6,6 @@ Imports System.Drawing
 
 Public Class Staff_register
     Private WithEvents AxZKFPEngX1 As ZKFPEngXControl.ZKFPEngX
-    Private WithEvents btnExit As System.Windows.Forms.Button
     Private WithEvents txtSearch As System.Windows.Forms.TextBox
     Private lblSearch As System.Windows.Forms.Label
 
@@ -37,54 +36,44 @@ Public Class Staff_register
             txtSearch = New System.Windows.Forms.TextBox With {
                 .Name = "txtSearch",
                 .Font = New Font("Segoe UI", 9.0F, FontStyle.Regular),
-                .Size = New Size(210, 24)
+                .Size = New Size(190, 24)
             }
             Me.Controls.Add(txtSearch)
         End If
 
         lblSearch.BringToFront()
         txtSearch.BringToFront()
-        PositionTopBarControls()
+        PositionSearchBar()
     End Sub
 
-    Private Sub InitializeExitButton()
-        If btnExit IsNot Nothing Then
-            PositionTopBarControls()
-            Return
+    Private Sub PositionSearchBar()
+        If lblSearch Is Nothing OrElse txtSearch Is Nothing Then Return
+
+        Dim refBtn As System.Windows.Forms.Button = If(Button4, If(Button3, If(Button2, Button1)))
+        Dim rowTop As Integer = If(refBtn IsNot Nothing, refBtn.Top, 12)
+        Dim rowHeight As Integer = If(refBtn IsNot Nothing AndAlso refBtn.Height > 0, refBtn.Height, 24)
+
+        Dim rightEdge As Integer = Me.ClientSize.Width - 12
+        If DataGridView1 IsNot Nothing AndAlso DataGridView1.Visible Then
+            rightEdge = Math.Min(rightEdge, DataGridView1.Right)
         End If
 
-        btnExit = New System.Windows.Forms.Button With {
-            .Name = "btnExit",
-            .Text = "✕",
-            .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold),
-            .Size = New Size(28, 24),
-            .BackColor = Color.IndianRed,
-            .ForeColor = Color.White,
-            .FlatStyle = FlatStyle.Flat,
-            .Cursor = Cursors.Hand,
-            .TabStop = False
-        }
-        btnExit.FlatAppearance.BorderSize = 0
+        Dim minLeftForBox As Integer = If(refBtn IsNot Nothing, refBtn.Right + 58, 140)
+        Dim desiredWidth As Integer = 190
+        Dim maxAvailableWidth As Integer = rightEdge - minLeftForBox
 
-        Me.Controls.Add(btnExit)
-        btnExit.BringToFront()
-        PositionTopBarControls()
-    End Sub
+        If maxAvailableWidth >= 80 Then
+            txtSearch.Visible = True
+            lblSearch.Visible = True
+            txtSearch.Width = Math.Min(desiredWidth, maxAvailableWidth)
+            txtSearch.Left = rightEdge - txtSearch.Width
+            txtSearch.Top = rowTop + ((rowHeight - txtSearch.Height) \ 2)
 
-    Private Sub PositionTopBarControls()
-        If btnExit Is Nothing Then Return
-
-        Dim marginRight As Integer = 10
-        Dim topY As Integer = 6
-
-        btnExit.Location = New Point(Math.Max(10, Me.ClientSize.Width - btnExit.Width - marginRight), topY)
-
-        If txtSearch IsNot Nothing AndAlso lblSearch IsNot Nothing Then
-            Dim rightEdge As Integer = btnExit.Left - 12
-            Dim minLeft As Integer = Math.Max(120, If(Button4 IsNot Nothing, Button4.Right + 16, 120))
-            txtSearch.Width = Math.Max(110, Math.Min(220, rightEdge - minLeft - 56))
-            txtSearch.Location = New Point(Math.Max(80, rightEdge - txtSearch.Width), topY + ((btnExit.Height - txtSearch.Height) \ 2))
-            lblSearch.Location = New Point(Math.Max(10, txtSearch.Left - lblSearch.Width - 6), topY + ((btnExit.Height - lblSearch.Height) \ 2))
+            lblSearch.Left = Math.Max(12, txtSearch.Left - lblSearch.Width - 6)
+            lblSearch.Top = rowTop + ((rowHeight - lblSearch.Height) \ 2)
+        Else
+            txtSearch.Visible = False
+            lblSearch.Visible = False
         End If
     End Sub
 
@@ -100,16 +89,12 @@ Public Class Staff_register
         Dim minTopForGrid As Integer = Math.Max(48, DataGridView1.Top)
 
         For Each ctrl As System.Windows.Forms.Control In Me.Controls
-            If ctrl IsNot DataGridView1 AndAlso ctrl IsNot backdropBox AndAlso ctrl IsNot btnExit AndAlso ctrl.Visible Then
+            If ctrl IsNot DataGridView1 AndAlso ctrl IsNot backdropBox AndAlso ctrl.Visible Then
                 If ctrl.Bottom + 8 > minTopForGrid Then
                     minTopForGrid = ctrl.Bottom + 8
                 End If
             End If
         Next
-
-        If btnExit IsNot Nothing AndAlso btnExit.Visible Then
-            minTopForGrid = Math.Max(minTopForGrid, btnExit.Bottom + 8)
-        End If
 
         If DataGridView1.Top < minTopForGrid Then
             DataGridView1.Top = minTopForGrid
@@ -137,7 +122,6 @@ Public Class Staff_register
         Me.MinimumSize = fittedSize
         Me.MaximumSize = fittedSize
         Me.Size = fittedSize
-        PositionTopBarControls()
     End Sub
 
     Private Sub CenterWithinParent()
@@ -148,6 +132,7 @@ Public Class Staff_register
         Dim x As Integer = Math.Max(0, (Me.Parent.ClientSize.Width - Me.Width) \ 2)
         Dim y As Integer = Math.Max(0, (Me.Parent.ClientSize.Height - Me.Height) \ 2)
         Me.Location = New Point(x, y)
+        PositionSearchBar()
     End Sub
 
     Private Sub EnsureBackgroundBlur()
@@ -247,7 +232,8 @@ Public Class Staff_register
     End Sub
 
     Private Sub Staff_register_Resize(sender As Object, e As EventArgs) Handles Me.Resize
-        PositionTopBarControls()
+        If isUpdatingLayout Then Return
+        PositionSearchBar()
     End Sub
 
     Private Sub Staff_register_VisibleChanged(sender As Object, e As EventArgs) Handles Me.VisibleChanged
@@ -264,23 +250,10 @@ Public Class Staff_register
         RemoveBackgroundBlur()
     End Sub
 
-    Private Sub btnExit_Click(sender As Object, e As EventArgs) Handles btnExit.Click
-        RemoveBackgroundBlur()
-
-        If Application.OpenForms().OfType(Of Dashboard)().Any() Then
-            Dashboard.Time.Show()
-            Dashboard.Dts.Show()
-            Dashboard.loadslots()
-        End If
-
-        Me.Close()
-    End Sub
-
     Private Sub Staff_register_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Me.WindowState = FormWindowState.Normal
         Me.AutoScaleMode = AutoScaleMode.None
         Me.DoubleBuffered = True
-        InitializeExitButton()
         InitializeSearchBar()
         CenterWithinParent()
         EnsureBackgroundBlur()

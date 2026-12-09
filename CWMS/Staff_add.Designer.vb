@@ -44,13 +44,14 @@ Partial Class Staff_add
         Me.pb_empimage = New System.Windows.Forms.PictureBox()
         Me.LinkLabel1 = New System.Windows.Forms.LinkLabel()
         Me.DataGridView1 = New System.Windows.Forms.DataGridView()
-        Me.Column1 = New System.Windows.Forms.DataGridViewTextBoxColumn()
-        Me.Column2 = New System.Windows.Forms.DataGridViewButtonColumn()
         Me.OpenFileDialog1 = New System.Windows.Forms.OpenFileDialog()
         Me.Label3 = New System.Windows.Forms.Label()
         Me.Panel1 = New System.Windows.Forms.Panel()
         Me.btn_addfinger = New System.Windows.Forms.Button()
         Me.cb_ext = New System.Windows.Forms.ComboBox()
+        Me.Column1 = New System.Windows.Forms.DataGridViewTextBoxColumn()
+        Me.Column2 = New System.Windows.Forms.DataGridViewButtonColumn()
+        Me.Note = New System.Windows.Forms.DataGridViewTextBoxColumn()
         CType(Me.pb_empimage, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.DataGridView1, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.SuspendLayout()
@@ -242,25 +243,12 @@ Partial Class Staff_add
         Me.DataGridView1.BackgroundColor = System.Drawing.SystemColors.ButtonFace
         Me.DataGridView1.BorderStyle = System.Windows.Forms.BorderStyle.None
         Me.DataGridView1.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
-        Me.DataGridView1.Columns.AddRange(New System.Windows.Forms.DataGridViewColumn() {Me.Column1, Me.Column2})
-        Me.DataGridView1.Location = New System.Drawing.Point(14, 499)
+        Me.DataGridView1.Columns.AddRange(New System.Windows.Forms.DataGridViewColumn() {Me.Column1, Me.Column2, Me.Note})
+        Me.DataGridView1.Location = New System.Drawing.Point(2, 505)
         Me.DataGridView1.Name = "DataGridView1"
         Me.DataGridView1.ReadOnly = True
-        Me.DataGridView1.Size = New System.Drawing.Size(346, 113)
+        Me.DataGridView1.Size = New System.Drawing.Size(374, 81)
         Me.DataGridView1.TabIndex = 52
-        '
-        'Column1
-        '
-        Me.Column1.HeaderText = "Finger print"
-        Me.Column1.Name = "Column1"
-        Me.Column1.ReadOnly = True
-        Me.Column1.Width = 200
-        '
-        'Column2
-        '
-        Me.Column2.HeaderText = "Delete"
-        Me.Column2.Name = "Column2"
-        Me.Column2.ReadOnly = True
         '
         'OpenFileDialog1
         '
@@ -305,6 +293,27 @@ Partial Class Staff_add
         Me.cb_ext.Size = New System.Drawing.Size(121, 21)
         Me.cb_ext.TabIndex = 60
         '
+        'Column1
+        '
+        Me.Column1.HeaderText = "Finger print"
+        Me.Column1.MaxInputLength = 3276
+        Me.Column1.Name = "Column1"
+        Me.Column1.ReadOnly = True
+        Me.Column1.Width = 180
+        '
+        'Column2
+        '
+        Me.Column2.HeaderText = "Delete"
+        Me.Column2.Name = "Column2"
+        Me.Column2.ReadOnly = True
+        Me.Column2.Width = 60
+        '
+        'Note
+        '
+        Me.Note.HeaderText = "Note"
+        Me.Note.Name = "Note"
+        Me.Note.ReadOnly = True
+        '
         'Staff_add
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
@@ -336,7 +345,7 @@ Partial Class Staff_add
         Me.Controls.Add(Me.txt_fname)
         Me.Controls.Add(Me.Label1)
         Me.Controls.Add(Me.Txt_EmpID)
-        Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle
+        Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None
         Me.Name = "Staff_add"
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen
         Me.Text = "Staff Register"
@@ -369,11 +378,12 @@ Partial Class Staff_add
     Friend WithEvents Txt_EmpID As TextBox
     Friend WithEvents LinkLabel1 As LinkLabel
     Friend WithEvents DataGridView1 As DataGridView
-    Friend WithEvents Column1 As DataGridViewTextBoxColumn
-    Friend WithEvents Column2 As DataGridViewButtonColumn
     Friend WithEvents OpenFileDialog1 As OpenFileDialog
     Friend WithEvents Label3 As Label
     Friend WithEvents Panel1 As Panel
     Friend WithEvents btn_addfinger As Button
     Friend WithEvents cb_ext As ComboBox
+    Friend WithEvents Column1 As DataGridViewTextBoxColumn
+    Friend WithEvents Column2 As DataGridViewButtonColumn
+    Friend WithEvents Note As DataGridViewTextBoxColumn
 End Class

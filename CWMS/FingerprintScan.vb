@@ -11,6 +11,7 @@ Public Class FingerprintScan
 
     Public recnumber As String
     Public countfinger As Integer
+    Private fingerNote As String = ""
     Private WithEvents AxZKFPEngX1 As ZKFPEngXControl.ZKFPEngX
     Private strTemplate As String = ""
     Private isEngineReady As Boolean = False
@@ -18,6 +19,74 @@ Public Class FingerprintScan
     Private isEnrollingCycleActive As Boolean = False
     Private lastFrameTick As Integer = 0
     Private btnDone As Button
+
+    Private Function PromptFingerComment(ByVal currentNote As String, ByRef enteredNote As String) As Boolean
+        enteredNote = currentNote
+
+        Using dlg As New Form()
+            dlg.Text = "Finger Enrollment Note"
+            dlg.FormBorderStyle = FormBorderStyle.FixedDialog
+            dlg.StartPosition = FormStartPosition.CenterParent
+            dlg.ClientSize = New Size(380, 185)
+            dlg.MinimizeBox = False
+            dlg.MaximizeBox = False
+            dlg.ShowInTaskbar = False
+            dlg.TopMost = Me.TopMost
+
+            Dim lblPrompt As New Label() With {
+                .Text = "Only the 10 fingers are available. Select or edit which finger to use:",
+                .Location = New Point(16, 14),
+                .Size = New Size(348, 34),
+                .Font = New Font(Me.Font.FontFamily, 9.5F, FontStyle.Bold)
+            }
+
+            Dim cmbComment As New ComboBox() With {
+                .Location = New Point(16, 54),
+                .Size = New Size(348, 56),
+                .DropDownStyle = ComboBoxStyle.DropDown,
+                .MaxLength = 200
+            }
+            cmbComment.Items.AddRange(New Object() {
+                "Right Thumb",
+                "Right Index Finger",
+                "Right Middle Finger",
+                "Right Ring Finger",
+                "Right Little Finger",
+                "Left Thumb",
+                "Left Index Finger",
+                "Left Middle Finger",
+                "Left Ring Finger",
+                "Left Little Finger"
+            })
+            cmbComment.Text = If(String.IsNullOrWhiteSpace(currentNote), "Right Index Finger", currentNote)
+            cmbComment.SelectAll()
+
+            Dim btnOk As New Button() With {
+                .Text = "Start Scan",
+                .DialogResult = DialogResult.OK,
+                .Location = New Point(188, 134),
+                .Size = New Size(84, 32)
+            }
+
+            Dim btnCancel As New Button() With {
+                .Text = "Cancel",
+                .DialogResult = DialogResult.Cancel,
+                .Location = New Point(280, 134),
+                .Size = New Size(84, 32)
+            }
+
+            dlg.Controls.AddRange(New Control() {lblPrompt, cmbComment, btnOk, btnCancel})
+            dlg.AcceptButton = btnOk
+            dlg.CancelButton = btnCancel
+
+            If dlg.ShowDialog(Me) = DialogResult.OK Then
+                enteredNote = cmbComment.Text.Trim()
+                Return True
+            End If
+        End Using
+
+        Return False
+    End Function
 
     Private Function ResolveTargetPanel1() As Control
         If Me.Parent IsNot Nothing AndAlso Not Me.Parent.IsDisposed Then
@@ -405,7 +474,8 @@ Public Class FingerprintScan
         End Try
 
         AxZKFPEngX1.BeginEnroll()
-        Label1.Text = "Scanner Status: READY! Press the same finger " & SameFingerScanPresses & " times."
+        Dim noteSuffix As String = If(String.IsNullOrWhiteSpace(fingerNote), "", " [" & fingerNote & "]")
+        Label1.Text = "Scanner Status: READY" & noteSuffix & "! Press the same finger " & SameFingerScanPresses & " times."
     End Sub
 
     Sub scanfingerprint()
@@ -469,12 +539,19 @@ Public Class FingerprintScan
             Return
         End If
 
+        Dim chosenNote As String = fingerNote
+        If Not PromptFingerComment(fingerNote, chosenNote) Then
+            Return
+        End If
+        fingerNote = chosenNote
+
         SetScanButtonEnabled(False)
         Try
             If InitializeOrRestartScanner() Then
                 Me.Text = "Scanner Status: CONNECTED & LISTENING..."
                 ArmEnrollmentCycle()
-                MessageBox.Show("Scanner is active. Press the SAME finger " & SameFingerScanPresses & " times until enrollment completes.",
+                Dim noteInfo As String = If(String.IsNullOrWhiteSpace(fingerNote), "", vbCrLf & "Finger Note: " & fingerNote)
+                MessageBox.Show("Scanner is active. Press the SAME finger " & SameFingerScanPresses & " times until enrollment completes." & noteInfo,
                                 "Scanner Status", MessageBoxButtons.OK, MessageBoxIcon.Information)
             Else
                 isEnrollingCycleActive = False
@@ -511,7 +588,7 @@ Public Class FingerprintScan
                     Return
                 End If
 
-                savefingerprint(recnumber, Staff_add.Txt_EmpID.Text.Trim())
+                savefingerprint(recnumber, Staff_add.Txt_EmpID.Text.Trim(), fingerNote)
                 MessageBox.Show("Fingerprint saved successfully.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information)
 
                 CreateNewAutoNumber()
@@ -531,12 +608,13 @@ Public Class FingerprintScan
         End If
     End Sub
 
-    Sub savefingerprint(ByVal recno As String, ByVal empid As String)
-        Dim insertSql As String = "INSERT INTO dbo.FingerPirnt_tbl (RecNo, Staff_id, FPrint) VALUES (@RecNo, @Staff_id, @FPrint)"
+    Sub savefingerprint(ByVal recno As String, ByVal empid As String, Optional ByVal note As String = "")
+        Dim insertSql As String = "INSERT INTO dbo.FingerPirnt_tbl (RecNo, Staff_id, FPrint, FingerNote) VALUES (@RecNo, @Staff_id, @FPrint, @FingerNote)"
         Using cmdSave As SqlCommand = CreateCommand(insertSql, CommandType.Text)
             cmdSave.Parameters.Add("@RecNo", SqlDbType.VarChar, 50).Value = recno
             cmdSave.Parameters.Add("@Staff_id", SqlDbType.VarChar, 50).Value = empid
             cmdSave.Parameters.Add("@FPrint", SqlDbType.VarChar, -1).Value = strTemplate
+            cmdSave.Parameters.Add("@FingerNote", SqlDbType.VarChar, 200).Value = If(String.IsNullOrWhiteSpace(note), CType(DBNull.Value, Object), note)
             cmdSave.ExecuteNonQuery()
         End Using
     End Sub

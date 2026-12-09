@@ -57,7 +57,7 @@ Partial Class Dashboard
         Me.Label1.BackColor = System.Drawing.Color.FromArgb(CType(CType(120, Byte), Integer), CType(CType(180, Byte), Integer), CType(CType(235, Byte), Integer))
         Me.Label1.Font = New System.Drawing.Font("Microsoft Sans Serif", 10.0!)
         Me.Label1.ForeColor = System.Drawing.Color.Black
-        Me.Label1.Location = New System.Drawing.Point(13, 891)
+        Me.Label1.Location = New System.Drawing.Point(168, 966)
         Me.Label1.Name = "Label1"
         Me.Label1.Size = New System.Drawing.Size(51, 17)
         Me.Label1.TabIndex = 0
@@ -69,7 +69,7 @@ Partial Class Dashboard
         Me.Label2.BackColor = System.Drawing.Color.FromArgb(CType(CType(120, Byte), Integer), CType(CType(180, Byte), Integer), CType(CType(235, Byte), Integer))
         Me.Label2.Font = New System.Drawing.Font("Microsoft Sans Serif", 10.0!)
         Me.Label2.ForeColor = System.Drawing.Color.Black
-        Me.Label2.Location = New System.Drawing.Point(13, 913)
+        Me.Label2.Location = New System.Drawing.Point(168, 939)
         Me.Label2.Name = "Label2"
         Me.Label2.Size = New System.Drawing.Size(67, 17)
         Me.Label2.TabIndex = 1
@@ -86,7 +86,7 @@ Partial Class Dashboard
         Me.Dts.BackColor = System.Drawing.Color.FromArgb(CType(CType(120, Byte), Integer), CType(CType(180, Byte), Integer), CType(CType(235, Byte), Integer))
         Me.Dts.Font = New System.Drawing.Font("Microsoft Sans Serif", 10.0!)
         Me.Dts.ForeColor = System.Drawing.Color.Black
-        Me.Dts.Location = New System.Drawing.Point(108, 913)
+        Me.Dts.Location = New System.Drawing.Point(98, 913)
         Me.Dts.Name = "Dts"
         Me.Dts.Size = New System.Drawing.Size(38, 17)
         Me.Dts.TabIndex = 3
@@ -115,7 +115,7 @@ Partial Class Dashboard
         Me.Daymain.BackColor = System.Drawing.Color.FromArgb(CType(CType(120, Byte), Integer), CType(CType(180, Byte), Integer), CType(CType(235, Byte), Integer))
         Me.Daymain.Font = New System.Drawing.Font("Microsoft Sans Serif", 10.0!)
         Me.Daymain.ForeColor = System.Drawing.Color.Black
-        Me.Daymain.Location = New System.Drawing.Point(108, 891)
+        Me.Daymain.Location = New System.Drawing.Point(13, 913)
         Me.Daymain.Name = "Daymain"
         Me.Daymain.Size = New System.Drawing.Size(33, 17)
         Me.Daymain.TabIndex = 5
@@ -191,9 +191,9 @@ Partial Class Dashboard
         '
         'Button1
         '
-        Me.Button1.Location = New System.Drawing.Point(566, 5)
+        Me.Button1.Location = New System.Drawing.Point(567, 8)
         Me.Button1.Name = "Button1"
-        Me.Button1.Size = New System.Drawing.Size(545, 80)
+        Me.Button1.Size = New System.Drawing.Size(545, 59)
         Me.Button1.TabIndex = 1
         Me.Button1.Text = "Generate QR"
         Me.Button1.UseVisualStyleBackColor = True
@@ -202,16 +202,16 @@ Partial Class Dashboard
         '
         Me.FlowLayoutPanel1.BackColor = System.Drawing.SystemColors.HotTrack
         Me.FlowLayoutPanel1.FlowDirection = System.Windows.Forms.FlowDirection.TopDown
-        Me.FlowLayoutPanel1.Location = New System.Drawing.Point(12, 91)
+        Me.FlowLayoutPanel1.Location = New System.Drawing.Point(12, 73)
         Me.FlowLayoutPanel1.Name = "FlowLayoutPanel1"
-        Me.FlowLayoutPanel1.Size = New System.Drawing.Size(1100, 964)
+        Me.FlowLayoutPanel1.Size = New System.Drawing.Size(1100, 982)
         Me.FlowLayoutPanel1.TabIndex = 1
         '
         'Button8
         '
-        Me.Button8.Location = New System.Drawing.Point(12, 5)
+        Me.Button8.Location = New System.Drawing.Point(12, 8)
         Me.Button8.Name = "Button8"
-        Me.Button8.Size = New System.Drawing.Size(548, 80)
+        Me.Button8.Size = New System.Drawing.Size(545, 59)
         Me.Button8.TabIndex = 0
         Me.Button8.Text = "Scan QR"
         Me.Button8.UseVisualStyleBackColor = True

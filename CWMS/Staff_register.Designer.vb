@@ -32,12 +32,12 @@ Partial Class Staff_register
         Me.Column6 = New System.Windows.Forms.DataGridViewTextBoxColumn()
         Me.Column7 = New System.Windows.Forms.DataGridViewTextBoxColumn()
         Me.Column8 = New System.Windows.Forms.DataGridViewButtonColumn()
+        Me.Note = New System.Windows.Forms.DataGridViewTextBoxColumn()
         Me.Timer1 = New System.Windows.Forms.Timer(Me.components)
         Me.Button1 = New System.Windows.Forms.Button()
         Me.Button2 = New System.Windows.Forms.Button()
         Me.Button3 = New System.Windows.Forms.Button()
         Me.Button4 = New System.Windows.Forms.Button()
-        Me.GroupBox1 = New System.Windows.Forms.GroupBox()
         CType(Me.DataGridView1, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.SuspendLayout()
         '
@@ -47,11 +47,11 @@ Partial Class Staff_register
         Me.DataGridView1.AllowUserToDeleteRows = False
         Me.DataGridView1.BackgroundColor = System.Drawing.Color.White
         Me.DataGridView1.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
-        Me.DataGridView1.Columns.AddRange(New System.Windows.Forms.DataGridViewColumn() {Me.Column1, Me.Column2, Me.Column3, Me.Column4, Me.Column5, Me.Column6, Me.Column7, Me.Column8})
-        Me.DataGridView1.Location = New System.Drawing.Point(12, 63)
+        Me.DataGridView1.Columns.AddRange(New System.Windows.Forms.DataGridViewColumn() {Me.Column1, Me.Column2, Me.Column3, Me.Column4, Me.Column5, Me.Column6, Me.Column7, Me.Column8, Me.Note})
+        Me.DataGridView1.Location = New System.Drawing.Point(12, 41)
         Me.DataGridView1.Name = "DataGridView1"
         Me.DataGridView1.ReadOnly = True
-        Me.DataGridView1.Size = New System.Drawing.Size(940, 530)
+        Me.DataGridView1.Size = New System.Drawing.Size(932, 581)
         Me.DataGridView1.TabIndex = 4
         '
         'Column1
@@ -113,6 +113,13 @@ Partial Class Staff_register
         Me.Column8.Name = "Column8"
         Me.Column8.ReadOnly = True
         '
+        'Note
+        '
+        Me.Note.HeaderText = "Note"
+        Me.Note.Name = "Note"
+        Me.Note.ReadOnly = True
+        Me.Note.Visible = False
+        '
         'Timer1
         '
         Me.Timer1.Enabled = True
@@ -120,7 +127,7 @@ Partial Class Staff_register
         '
         'Button1
         '
-        Me.Button1.Location = New System.Drawing.Point(12, 32)
+        Me.Button1.Location = New System.Drawing.Point(12, 12)
         Me.Button1.Name = "Button1"
         Me.Button1.Size = New System.Drawing.Size(158, 23)
         Me.Button1.TabIndex = 15
@@ -129,7 +136,7 @@ Partial Class Staff_register
         '
         'Button2
         '
-        Me.Button2.Location = New System.Drawing.Point(259, 32)
+        Me.Button2.Location = New System.Drawing.Point(259, 12)
         Me.Button2.Name = "Button2"
         Me.Button2.Size = New System.Drawing.Size(99, 23)
         Me.Button2.TabIndex = 17
@@ -138,7 +145,7 @@ Partial Class Staff_register
         '
         'Button3
         '
-        Me.Button3.Location = New System.Drawing.Point(364, 32)
+        Me.Button3.Location = New System.Drawing.Point(364, 12)
         Me.Button3.Name = "Button3"
         Me.Button3.Size = New System.Drawing.Size(99, 23)
         Me.Button3.TabIndex = 18
@@ -147,34 +154,27 @@ Partial Class Staff_register
         '
         'Button4
         '
-        Me.Button4.Location = New System.Drawing.Point(469, 32)
+        Me.Button4.Location = New System.Drawing.Point(469, 12)
         Me.Button4.Name = "Button4"
         Me.Button4.Size = New System.Drawing.Size(99, 23)
         Me.Button4.TabIndex = 19
         Me.Button4.Text = "Resign"
         Me.Button4.UseVisualStyleBackColor = True
         '
-        'GroupBox1
-        '
-        Me.GroupBox1.BackColor = System.Drawing.SystemColors.ActiveCaption
-        Me.GroupBox1.Location = New System.Drawing.Point(-1, 0)
-        Me.GroupBox1.Name = "GroupBox1"
-        Me.GroupBox1.Size = New System.Drawing.Size(985, 65)
-        Me.GroupBox1.TabIndex = 20
-        Me.GroupBox1.TabStop = False
-        '
         'Staff_register
         '
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None
-        Me.ClientSize = New System.Drawing.Size(982, 620)
+        Me.ClientSize = New System.Drawing.Size(945, 620)
         Me.Controls.Add(Me.Button4)
         Me.Controls.Add(Me.Button3)
         Me.Controls.Add(Me.Button2)
         Me.Controls.Add(Me.Button1)
         Me.Controls.Add(Me.DataGridView1)
-        Me.Controls.Add(Me.GroupBox1)
-        Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None
+        Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle
+        Me.MaximizeBox = False
+        Me.MinimizeBox = False
         Me.Name = "Staff_register"
+        Me.ShowIcon = False
         Me.Text = "Employee Management"
         CType(Me.DataGridView1, System.ComponentModel.ISupportInitialize).EndInit()
         Me.ResumeLayout(False)
@@ -182,6 +182,10 @@ Partial Class Staff_register
     End Sub
     Friend WithEvents DataGridView1 As DataGridView
     Friend WithEvents Timer1 As Timer
+    Friend WithEvents Button1 As Button
+    Friend WithEvents Button2 As Button
+    Friend WithEvents Button3 As Button
+    Friend WithEvents Button4 As Button
     Friend WithEvents Column1 As DataGridViewTextBoxColumn
     Friend WithEvents Column2 As DataGridViewTextBoxColumn
     Friend WithEvents Column3 As DataGridViewTextBoxColumn
@@ -190,9 +194,5 @@ Partial Class Staff_register
     Friend WithEvents Column6 As DataGridViewTextBoxColumn
     Friend WithEvents Column7 As DataGridViewTextBoxColumn
     Friend WithEvents Column8 As DataGridViewButtonColumn
-    Friend WithEvents Button1 As Button
-    Friend WithEvents Button2 As Button
-    Friend WithEvents Button3 As Button
-    Friend WithEvents Button4 As Button
-    Friend WithEvents GroupBox1 As GroupBox
+    Friend WithEvents Note As DataGridViewTextBoxColumn
 End Class

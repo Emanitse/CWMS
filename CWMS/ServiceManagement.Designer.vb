@@ -22,16 +22,22 @@ Partial Class ServiceManagement
     'Do not modify it using the code editor.
     <System.Diagnostics.DebuggerStepThrough()>
     Private Sub InitializeComponent()
+        Me.Panel1 = New System.Windows.Forms.Panel()
         Me.Button3 = New System.Windows.Forms.Button()
         Me.Button1 = New System.Windows.Forms.Button()
-        Me.Panel1 = New System.Windows.Forms.Panel()
         Me.Button2 = New System.Windows.Forms.Button()
-        Me.GroupBox1 = New System.Windows.Forms.GroupBox()
         Me.SuspendLayout()
+        '
+        'Panel1
+        '
+        Me.Panel1.Location = New System.Drawing.Point(-2, 44)
+        Me.Panel1.Name = "Panel1"
+        Me.Panel1.Size = New System.Drawing.Size(1030, 559)
+        Me.Panel1.TabIndex = 5
         '
         'Button3
         '
-        Me.Button3.Location = New System.Drawing.Point(12, 12)
+        Me.Button3.Location = New System.Drawing.Point(17, 12)
         Me.Button3.Name = "Button3"
         Me.Button3.Size = New System.Drawing.Size(197, 26)
         Me.Button3.TabIndex = 3
@@ -40,7 +46,7 @@ Partial Class ServiceManagement
         '
         'Button1
         '
-        Me.Button1.Location = New System.Drawing.Point(215, 12)
+        Me.Button1.Location = New System.Drawing.Point(220, 12)
         Me.Button1.Name = "Button1"
         Me.Button1.Size = New System.Drawing.Size(197, 26)
         Me.Button1.TabIndex = 4
@@ -48,16 +54,9 @@ Partial Class ServiceManagement
         Me.Button1.UseVisualStyleBackColor = True
         Me.Button1.Visible = False
         '
-        'Panel1
-        '
-        Me.Panel1.Location = New System.Drawing.Point(12, 67)
-        Me.Panel1.Name = "Panel1"
-        Me.Panel1.Size = New System.Drawing.Size(1010, 645)
-        Me.Panel1.TabIndex = 5
-        '
         'Button2
         '
-        Me.Button2.Location = New System.Drawing.Point(418, 12)
+        Me.Button2.Location = New System.Drawing.Point(423, 12)
         Me.Button2.Name = "Button2"
         Me.Button2.Size = New System.Drawing.Size(197, 26)
         Me.Button2.TabIndex = 6
@@ -65,35 +64,26 @@ Partial Class ServiceManagement
         Me.Button2.UseVisualStyleBackColor = True
         Me.Button2.Visible = False
         '
-        'GroupBox1
-        '
-        Me.GroupBox1.BackColor = System.Drawing.SystemColors.ActiveCaption
-        Me.GroupBox1.Location = New System.Drawing.Point(12, 2)
-        Me.GroupBox1.Name = "GroupBox1"
-        Me.GroupBox1.Size = New System.Drawing.Size(1010, 66)
-        Me.GroupBox1.TabIndex = 7
-        Me.GroupBox1.TabStop = False
-        '
         'ServiceManagement
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
-        Me.ClientSize = New System.Drawing.Size(1070, 724)
-        Me.ControlBox = False
+        Me.ClientSize = New System.Drawing.Size(1040, 615)
         Me.Controls.Add(Me.Button2)
         Me.Controls.Add(Me.Panel1)
         Me.Controls.Add(Me.Button1)
         Me.Controls.Add(Me.Button3)
-        Me.Controls.Add(Me.GroupBox1)
-        Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None
+        Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle
+        Me.MaximizeBox = False
+        Me.MinimizeBox = False
         Me.Name = "ServiceManagement"
-        Me.Text = "ServiceManagement"
+        Me.ShowIcon = False
+        Me.Text = "Service Management"
         Me.ResumeLayout(False)
 
     End Sub
+    Friend WithEvents Panel1 As Panel
     Friend WithEvents Button3 As Button
     Friend WithEvents Button1 As Button
-    Friend WithEvents Panel1 As Panel
     Friend WithEvents Button2 As Button
-    Friend WithEvents GroupBox1 As GroupBox
 End Class
