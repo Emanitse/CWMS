@@ -15,6 +15,8 @@ Public Class Dashboard
     Private pnlDailySummary As Panel
     Private lblTodayCustomers As Label
     Private lblTodayStaffOnDuty As Label
+    Private sidebarSlotBounds As Dictionary(Of String, Rectangle)
+    Private sidebarPositionsCaptured As Boolean = False
     Private allSlotsFull As Boolean = False
     Private currentBusinessDate As Date = Date.Today
     Private isModalDialogOpen As Boolean = False
@@ -41,8 +43,113 @@ Public Class Dashboard
         Return MyBase.ProcessCmdKey(msg, keyData)
     End Function
 
-    ' Keep all left sidebar buttons and Scan QR (Button8) in their original Designer positions
+    Private Sub CaptureSidebarSlotBounds()
+        If sidebarPositionsCaptured Then Return
+
+        Dim trackedButtons As System.Windows.Forms.Button() = {
+            Button1,
+            Button2,
+            Button3,
+            Button4,
+            Button5,
+            Button6,
+            Button7,
+            Button9,
+            Button10
+        }
+
+        sidebarSlotBounds = New Dictionary(Of String, Rectangle)(StringComparer.OrdinalIgnoreCase)
+        For Each btn In trackedButtons
+            If btn IsNot Nothing AndAlso Not btn.IsDisposed Then
+                sidebarSlotBounds(btn.Name) = New Rectangle(btn.Left, btn.Top, btn.Width, btn.Height)
+            End If
+        Next
+
+        If sidebarSlotBounds.Count > 0 Then
+            sidebarPositionsCaptured = True
+        End If
+    End Sub
+
+    Private Sub ApplyButtonSlot(ByVal btn As System.Windows.Forms.Button, ByVal targetSlotButtonName As String)
+        If btn Is Nothing OrElse btn.IsDisposed Then Return
+        If sidebarSlotBounds Is Nothing OrElse Not sidebarSlotBounds.ContainsKey(targetSlotButtonName) Then Return
+
+        Dim slotRect As Rectangle = sidebarSlotBounds(targetSlotButtonName)
+        btn.Left = slotRect.X
+        btn.Top = slotRect.Y
+        btn.Width = slotRect.Width
+        btn.Height = slotRect.Height
+        btn.BringToFront()
+    End Sub
+
+    Private Function IsElevatedSidebarRole() As Boolean
+        Dim levelValue As String = ResolveCurrentUserLevel()
+        If String.IsNullOrWhiteSpace(levelValue) Then Return False
+
+        Select Case levelValue.Trim().ToLowerInvariant()
+            Case "owner", "manager", "superadmin"
+                Return True
+            Case Else
+                Return False
+        End Select
+    End Function
+
+    Private Sub RestoreOriginalSidebarButtons()
+        If sidebarSlotBounds Is Nothing OrElse sidebarSlotBounds.Count = 0 Then Return
+
+        For Each kvp In sidebarSlotBounds
+            Dim found = Me.Controls.Find(kvp.Key, True).OfType(Of System.Windows.Forms.Button)().FirstOrDefault()
+            If found IsNot Nothing AndAlso Not found.IsDisposed Then
+                Dim rect As Rectangle = kvp.Value
+                found.Left = rect.X
+                found.Top = rect.Y
+                found.Width = rect.Width
+                found.Height = rect.Height
+                found.Visible = True
+                found.BringToFront()
+            End If
+        Next
+    End Sub
+
     Public Sub AdjustSidebarButtonPositions()
+        CaptureSidebarSlotBounds()
+        If Not sidebarPositionsCaptured Then Return
+
+        If IsElevatedSidebarRole() Then
+            RestoreOriginalSidebarButtons()
+            Return
+        End If
+
+        ' Keep Scan QR (Button8) untouched:
+        ' - Staff Logs (Button3) -> Button7 slot position
+        ' - Customer Management (Button4) -> Button3 slot position
+        ' - Log out (Button6) -> Button2 slot position
+        ' - Generate Commission Report (Button5) -> placed directly above Log out (Button6)
+        ApplyButtonSlot(Button3, "Button7")
+        ApplyButtonSlot(Button4, "Button3")
+        ApplyButtonSlot(Button6, "Button2")
+        ApplyButtonSlot(Button9, "Button4")
+
+        If Button5 IsNot Nothing AndAlso Not Button5.IsDisposed AndAlso
+           Button6 IsNot Nothing AndAlso Not Button6.IsDisposed Then
+            If Button5.Parent IsNot Button6.Parent AndAlso Button6.Parent IsNot Nothing Then
+                Button6.Parent.Controls.Add(Button5)
+            End If
+
+            Dim gap As Integer = Math.Max(4, If(sidebarSlotBounds.ContainsKey("Button3") AndAlso sidebarSlotBounds.ContainsKey("Button2"),
+                                                     sidebarSlotBounds("Button2").Top - sidebarSlotBounds("Button3").Bottom,
+                                                     8))
+            Dim targetHeight As Integer = Button6.Height
+            Dim targetTop As Integer = Button6.Top - targetHeight - gap
+
+            Button5.Left = Button6.Left
+            Button5.Top = targetTop
+            Button5.Width = Button6.Width
+            Button5.Height = targetHeight
+            Button5.Visible = True
+            Button5.BringToFront()
+            Button6.BringToFront()
+        End If
     End Sub
 
     Private Function ReplaceIgnoreCase(ByVal source As String,
@@ -1496,6 +1603,7 @@ Public Class Dashboard
     End Sub
 
     Private Sub Dashboard_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        CaptureSidebarSlotBounds()
         PictureBox2.Cursor = Cursors.Hand
 
         If Panel1.Width > 0 AndAlso Panel1.Height > 0 Then
