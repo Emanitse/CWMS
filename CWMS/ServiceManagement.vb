@@ -307,8 +307,8 @@ Public Class ServiceManagement
         AddHandler cbType.SelectedIndexChanged, AddressOf FilterControls_Changed
         AddHandler txtSearch.TextChanged, AddressOf FilterControls_Changed
 
-        AddHandler addservice.Click, AddressOf addservice_Click
-        AddHandler datagridservice.CellClick, AddressOf datagridservice_CellClick
+        AddHandler addservice.Click, AddressOf AddService_Click
+        AddHandler datagridservice.CellClick, AddressOf Datagridservice_CellClick
 
         filterBar.Controls.Add(lblCategory)
         filterBar.Controls.Add(cbCategory)
@@ -327,7 +327,7 @@ Public Class ServiceManagement
         readservices()
     End Sub
 
-    Private Sub btnResetFilter_Click(sender As Object, e As EventArgs)
+    Private Sub BtnResetFilter_Click(sender As Object, e As EventArgs)
         Dim cbCategory As ComboBox = CType(Panel1.Controls.Find("cbcategory", True).FirstOrDefault(), ComboBox)
         Dim cbType As ComboBox = CType(Panel1.Controls.Find("cbtype", True).FirstOrDefault(), ComboBox)
         Dim txtSearch As TextBox = CType(Panel1.Controls.Find("txtsearchservice", True).FirstOrDefault(), TextBox)
@@ -403,7 +403,7 @@ Public Class ServiceManagement
         End Using
     End Sub
 
-    Private Sub datagridservice_CellClick(sender As Object, e As DataGridViewCellEventArgs)
+    Private Sub Datagridservice_CellClick(sender As Object, e As DataGridViewCellEventArgs)
         If e.RowIndex < 0 Then Return
         Dim dgrid As DataGridView = CType(Panel1.Controls.Find("dgservice", True).FirstOrDefault(), DataGridView)
         If dgrid Is Nothing Then Return
@@ -454,7 +454,7 @@ Public Class ServiceManagement
         End If
     End Sub
 
-    Private Sub addservice_Click(sender As Object, e As EventArgs)
+    Private Sub AddService_Click(sender As Object, e As EventArgs)
         Service_Add.AutoNumber()
         Service_Add.addbuttons()
         Service_Add.ShowDialog()
@@ -496,7 +496,7 @@ Public Class ServiceManagement
             .FlatStyle = FlatStyle.Flat
         }
 
-        AddHandler addpackage.Click, AddressOf addpackage_Click
+        AddHandler addpackage.Click, AddressOf AddPackage_Click
         Panel1.Controls.Add(addpackage)
         Panel1.Controls.Add(packagepanel)
         readpackages()
@@ -589,7 +589,7 @@ Public Class ServiceManagement
                             .Font = New Font("Segoe UI", 9, FontStyle.Bold),
                             .Tag = pckId
                         }
-                        AddHandler btnEdit.Click, AddressOf btnPackageEdit_Click
+                        AddHandler btnEdit.Click, AddressOf BtnPackageEdit_Click
 
                         Dim btnDelete As New Button With {
                             .Text = "Delete",
@@ -601,7 +601,7 @@ Public Class ServiceManagement
                             .Font = New Font("Segoe UI", 9, FontStyle.Bold),
                             .Tag = pckId
                         }
-                        AddHandler btnDelete.Click, AddressOf btnPackageDelete_Click
+                        AddHandler btnDelete.Click, AddressOf BtnPackageDelete_Click
 
                         itemPanel.Controls.Add(lblName)
                         itemPanel.Controls.Add(lblId)
@@ -632,7 +632,7 @@ Public Class ServiceManagement
         End Using
     End Sub
 
-    Private Sub btnPackageDelete_Click(sender As Object, e As EventArgs)
+    Private Sub BtnPackageDelete_Click(sender As Object, e As EventArgs)
         Dim confirm = MsgBox("Do you want to delete this package?", MsgBoxStyle.YesNo + MsgBoxStyle.Question, "Confirm Delete")
         If confirm = MsgBoxResult.Yes Then
             Dim btn As Button = CType(sender, Button)
@@ -654,7 +654,7 @@ Public Class ServiceManagement
         End If
     End Sub
 
-    Private Sub addpackage_Click(sender As Object, e As EventArgs)
+    Private Sub AddPackage_Click(sender As Object, e As EventArgs)
         Packages_Add.StartPosition = FormStartPosition.Manual
         Packages_Add.Location = New Point(300, 200)
         Packages_Add.AutoNumber()
@@ -662,7 +662,7 @@ Public Class ServiceManagement
         Packages_Add.ShowDialog()
     End Sub
 
-    Private Sub btnPackageEdit_Click(sender As Object, e As EventArgs)
+    Private Sub BtnPackageEdit_Click(sender As Object, e As EventArgs)
         Dim btn As Button = CType(sender, Button)
         Dim packageId As String = btn.Tag.ToString()
         Packages_Add.TextBox1.Text = packageId
@@ -678,15 +678,15 @@ Public Class ServiceManagement
             End Using
         End Using
 
-        loadpackageinclude(packageId)
-        loadprices(packageId)
+        LoadPackageInclude(packageId)
+        LoadPrices(packageId)
         Packages_Add.StartPosition = FormStartPosition.Manual
         Packages_Add.Location = New Point(300, 200)
         Packages_Add.updatebuttons()
         Packages_Add.ShowDialog()
     End Sub
 
-    Sub loadpackageinclude(ByVal pckid As String)
+    Sub LoadPackageInclude(ByVal pckid As String)
         Packages_Add.DataGridView1.Rows.Clear()
         EnsureServiceConnectionOpen()
 
@@ -706,7 +706,7 @@ Public Class ServiceManagement
         Packages_Add.Label7.Text = Packages_Add.DataGridView1.Rows.Count.ToString()
     End Sub
 
-    Sub loadprices(ByVal packageid As String)
+    Sub LoadPrices(ByVal packageid As String)
         Dim smalltext As TextBox = CType(Packages_Add.Panel1.Controls.Find("txt_small", True).FirstOrDefault(), TextBox)
         Dim mediumtext As TextBox = CType(Packages_Add.Panel1.Controls.Find("txt_medium", True).FirstOrDefault(), TextBox)
         Dim largetext As TextBox = CType(Packages_Add.Panel1.Controls.Find("txt_large", True).FirstOrDefault(), TextBox)

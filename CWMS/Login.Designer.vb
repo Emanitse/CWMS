@@ -49,7 +49,6 @@ Partial Class Login
         Me.txtUsername.Name = "txtUsername"
         Me.txtUsername.Size = New System.Drawing.Size(227, 20)
         Me.txtUsername.TabIndex = 0
-        Me.txtUsername.Text = "arjay"
         '
         'txtpassword
         '
@@ -57,7 +56,6 @@ Partial Class Login
         Me.txtpassword.Name = "txtpassword"
         Me.txtpassword.Size = New System.Drawing.Size(227, 20)
         Me.txtpassword.TabIndex = 1
-        Me.txtpassword.Text = "Password.."
         '
         'CheckBox1
         '

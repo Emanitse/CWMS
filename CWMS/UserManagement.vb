@@ -516,7 +516,7 @@ Public Class UserManagement
                             .TextBox2.Text = dr.Item("Fname")
                             .TextBox3.Text = dr.Item("Mname")
                             .TextBox4.Text = dr.Item("Lname")
-                            .TextBox5.Text = dr.Item("Suffix")
+                            .ComboBox5.Text = dr.Item("Suffix")
                             .TextBox6.Text = dr.Item("Username")
                             .ComboBox1.Text = dr.Item("Userlevel")
                             img = dr("UserImage")

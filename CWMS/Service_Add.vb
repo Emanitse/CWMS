@@ -75,13 +75,26 @@ Public Class Service_Add
         End If
     End Sub
 
-    Private Sub Service_Add_Load(sender As Object, e As EventArgs) Handles MyBase.Load
-        Connect()
-        ' AutoNumber()
-        ' addbuttons()
+    Private Sub EnsureServiceAddConnectionOpen()
+        If sqlconn Is Nothing Then
+            Connect()
+        ElseIf sqlconn.State = ConnectionState.Closed Then
+            sqlconn.Open()
+        End If
+    End Sub
 
+    Private Sub Service_Add_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        EnsureServiceAddConnectionOpen()
+        TextBox2.MaxLength = 150
         Me.BackColor = Color.PowderBlue
         CenterWithinPanel1()
+        RefreshCategoryList(preserveSelection:=True)
+    End Sub
+
+    Private Sub Service_Add_Activated(sender As Object, e As EventArgs) Handles Me.Activated
+        If Not Me.IsDisposed AndAlso Me.Visible Then
+            RefreshCategoryList(preserveSelection:=True)
+        End If
     End Sub
 
     Private Sub Service_Add_Shown(sender As Object, e As EventArgs) Handles Me.Shown
@@ -94,147 +107,140 @@ Public Class Service_Add
 
     Sub addbuttons()
         Panel2.Controls.Clear()
-        Dim btnsave As New Button
-        Dim btncncl As New Button
-        With btnsave
-            .Text = "Add Service"
-            .Name = "btn_addservice"
-            .Size = New Size(177, 26)
-            .Location = New Point(3, 21)
-            .BackColor = Color.RoyalBlue
-            .ForeColor = Color.White
+
+        Dim btnsave As New Button With {
+            .Text = "Add Service",
+            .Name = "btn_addservice",
+            .Size = New Size(177, 26),
+            .Location = New Point(3, 21),
+            .BackColor = Color.RoyalBlue,
+            .ForeColor = Color.White,
             .FlatStyle = FlatStyle.Flat
-        End With
-        With btncncl
-            .Text = "Cancel"
-            .Name = "btn_cancel"
-            .Size = New Size(177, 26)
-            .Location = New Point(214, 21)
-            .BackColor = Color.Red
-            .ForeColor = Color.Black
+        }
+
+        Dim btncncl As New Button With {
+            .Text = "Cancel",
+            .Name = "btn_cancel",
+            .Size = New Size(177, 26),
+            .Location = New Point(214, 21),
+            .BackColor = Color.Red,
+            .ForeColor = Color.Black,
             .FlatStyle = FlatStyle.Flat
-        End With
+        }
+
         Panel2.Controls.Add(btnsave)
         Panel2.Controls.Add(btncncl)
 
         AddHandler btnsave.Click, AddressOf save_btn_click
         AddHandler btncncl.Click, AddressOf exit_btn_click
-
     End Sub
 
     Sub load2wopt()
         Panel1.Controls.Clear()
 
-        Dim lbl1 As New Label
-        Dim lbl2 As New Label
-        Dim smalltxt As New TextBox
-        Dim lrgtxt As New TextBox
-        With lbl1
-            .Name = "lbl_small"
-            .Text = "Small"
+        Dim lbl1 As New Label With {
+            .Name = "lbl_small",
+            .Text = "Small",
             .Location = New Point(17, 23)
-        End With
-        With smalltxt
-            .Name = "txt_small"
-            .TextAlign = HorizontalAlignment.Right
-            .Location = New Point(149, 20)
+        }
+
+        Dim smalltxt As New TextBox With {
+            .Name = "txt_small",
+            .TextAlign = HorizontalAlignment.Right,
+            .Location = New Point(149, 20),
             .Size = New Size(194, 20)
-        End With
-        With lbl2
-            .Name = "lbl_large"
-            .Text = "Large"
+        }
+
+        Dim lbl2 As New Label With {
+            .Name = "lbl_large",
+            .Text = "Large",
             .Location = New Point(17, 49)
-        End With
-        With lrgtxt
-            .Name = "txt_large"
-            .TextAlign = HorizontalAlignment.Right
-            .Location = New Point(149, 46)
+        }
+
+        Dim lrgtxt As New TextBox With {
+            .Name = "txt_large",
+            .TextAlign = HorizontalAlignment.Right,
+            .Location = New Point(149, 46),
             .Size = New Size(194, 20)
-        End With
+        }
 
-        With Panel1
-            .Controls.Add(lbl1)
-            .Controls.Add(smalltxt)
-            .Controls.Add(lbl2)
-            .Controls.Add(lrgtxt)
+        Panel1.Controls.Add(lbl1)
+        Panel1.Controls.Add(smalltxt)
+        Panel1.Controls.Add(lbl2)
+        Panel1.Controls.Add(lrgtxt)
 
-        End With
         AddHandler smalltxt.Leave, AddressOf TextBox_DecimalFormat
         AddHandler lrgtxt.Leave, AddressOf TextBox_DecimalFormat
-
     End Sub
 
     Sub load4woptn()
         Panel1.Controls.Clear()
 
-        Dim lbl1 As New Label
-        Dim lbl2 As New Label
-        Dim lbl3 As New Label
-        Dim lbl4 As New Label
-        Dim smalltxt As New TextBox
-        Dim mdmtxt As New TextBox
-        Dim xtrlrg As New TextBox
-        Dim lrgtxt As New TextBox
-        With lbl1
-            .Name = "lbl_small"
-            .Text = "Small"
+        Dim lbl1 As New Label With {
+            .Name = "lbl_small",
+            .Text = "Small",
             .Location = New Point(17, 23)
-        End With
-        With smalltxt
-            .Name = "txt_small"
-            .TextAlign = HorizontalAlignment.Right
-            .Location = New Point(149, 20)
-            .Size = New Size(194, 20)
-        End With
-        With lbl2
-            .Name = "lbl_mdm"
-            .Text = "Medium"
-            .Location = New Point(17, 49)
-        End With
-        With mdmtxt
-            .Name = "txt_medium"
-            .TextAlign = HorizontalAlignment.Right
-            .Location = New Point(149, 46)
-            .Size = New Size(194, 20)
-        End With
-        With lbl3
-            .Name = "lbl_large"
-            .Text = "Large"
-            .Location = New Point(17, 75)
-        End With
-        With lrgtxt
-            .Name = "txt_large"
-            .TextAlign = HorizontalAlignment.Right
-            .Location = New Point(149, 72)
-            .Size = New Size(194, 20)
-        End With
-        With lbl4
-            .Name = "lbl_extra"
-            .Text = "Extra Large"
-            .Location = New Point(17, 101)
-        End With
-        With xtrlrg
-            .Name = "txt_Extra"
-            .TextAlign = HorizontalAlignment.Right
-            .Location = New Point(149, 98)
-            .Size = New Size(194, 20)
-        End With
-        With Panel1
-            .Controls.Add(lbl1)
-            .Controls.Add(smalltxt)
-            .Controls.Add(lbl2)
-            .Controls.Add(mdmtxt)
-            .Controls.Add(lbl3)
-            .Controls.Add(lrgtxt)
-            .Controls.Add(lbl4)
-            .Controls.Add(xtrlrg)
+        }
 
-        End With
+        Dim smalltxt As New TextBox With {
+            .Name = "txt_small",
+            .TextAlign = HorizontalAlignment.Right,
+            .Location = New Point(149, 20),
+            .Size = New Size(194, 20)
+        }
+
+        Dim lbl2 As New Label With {
+            .Name = "lbl_mdm",
+            .Text = "Medium",
+            .Location = New Point(17, 49)
+        }
+
+        Dim mdmtxt As New TextBox With {
+            .Name = "txt_medium",
+            .TextAlign = HorizontalAlignment.Right,
+            .Location = New Point(149, 46),
+            .Size = New Size(194, 20)
+        }
+
+        Dim lbl3 As New Label With {
+            .Name = "lbl_large",
+            .Text = "Large",
+            .Location = New Point(17, 75)
+        }
+
+        Dim lrgtxt As New TextBox With {
+            .Name = "txt_large",
+            .TextAlign = HorizontalAlignment.Right,
+            .Location = New Point(149, 72),
+            .Size = New Size(194, 20)
+        }
+
+        Dim lbl4 As New Label With {
+            .Name = "lbl_extra",
+            .Text = "Extra Large",
+            .Location = New Point(17, 101)
+        }
+
+        Dim xtrlrg As New TextBox With {
+            .Name = "txt_Extra",
+            .TextAlign = HorizontalAlignment.Right,
+            .Location = New Point(149, 98),
+            .Size = New Size(194, 20)
+        }
+
+        Panel1.Controls.Add(lbl1)
+        Panel1.Controls.Add(smalltxt)
+        Panel1.Controls.Add(lbl2)
+        Panel1.Controls.Add(mdmtxt)
+        Panel1.Controls.Add(lbl3)
+        Panel1.Controls.Add(lrgtxt)
+        Panel1.Controls.Add(lbl4)
+        Panel1.Controls.Add(xtrlrg)
+
         AddHandler smalltxt.Leave, AddressOf TextBox_DecimalFormat
         AddHandler mdmtxt.Leave, AddressOf TextBox_DecimalFormat
         AddHandler lrgtxt.Leave, AddressOf TextBox_DecimalFormat
         AddHandler xtrlrg.Leave, AddressOf TextBox_DecimalFormat
-
     End Sub
 
     Private Sub TextBox_DecimalFormat(sender As Object, e As EventArgs)
@@ -252,258 +258,351 @@ Public Class Service_Add
         Me.Close()
     End Sub
 
+    Sub RefreshCategoryList(Optional preserveSelection As Boolean = True)
+        EnsureServiceAddConnectionOpen()
+
+        Dim previousCategory As String = If(preserveSelection, ComboBox1.Text.Trim(), String.Empty)
+        Dim vType As String = ComboBox2.Text.Trim()
+
+        ComboBox1.BeginUpdate()
+        Try
+            ComboBox1.Items.Clear()
+
+            Dim sql As String
+            If Not String.IsNullOrWhiteSpace(vType) Then
+                sql = "SELECT DISTINCT Category FROM Category_tbl WHERE v_type = @v_type ORDER BY Category ASC"
+            Else
+                sql = "SELECT DISTINCT Category FROM Category_tbl ORDER BY Category ASC"
+            End If
+
+            Using cmdLocal As New SqlCommand(sql, sqlconn)
+                If Not String.IsNullOrWhiteSpace(vType) Then
+                    cmdLocal.Parameters.Add("@v_type", SqlDbType.VarChar, 50).Value = vType
+                End If
+
+                Using drLocal As SqlDataReader = cmdLocal.ExecuteReader()
+                    While drLocal.Read()
+                        If drLocal("Category") IsNot DBNull.Value Then
+                            Dim catName As String = drLocal("Category").ToString().Trim()
+                            If catName <> "" AndAlso Not ComboBox1.Items.Contains(catName) Then
+                                ComboBox1.Items.Add(catName)
+                            End If
+                        End If
+                    End While
+                End Using
+            End Using
+
+            If Not String.IsNullOrWhiteSpace(previousCategory) Then
+                Dim matchIdx As Integer = -1
+                For idx As Integer = 0 To ComboBox1.Items.Count - 1
+                    If String.Equals(ComboBox1.Items(idx).ToString().Trim(), previousCategory, StringComparison.OrdinalIgnoreCase) Then
+                        matchIdx = idx
+                        Exit For
+                    End If
+                Next
+
+                If matchIdx >= 0 Then
+                    ComboBox1.SelectedIndex = matchIdx
+                Else
+                    ComboBox1.SelectedIndex = -1
+                    ComboBox1.Text = String.Empty
+                    CAT = Nothing
+                End If
+            Else
+                ComboBox1.SelectedIndex = -1
+                ComboBox1.Text = String.Empty
+                CAT = Nothing
+            End If
+        Finally
+            ComboBox1.EndUpdate()
+        End Try
+
+        If Not String.IsNullOrWhiteSpace(ComboBox1.Text) Then
+            SyncSelectedCategoryId()
+        End If
+    End Sub
+
     Sub loadcategory()
-        With ComboBox1
-            .Items.Clear()
-            str = "SELECT * FROM Category_tbl where v_type = '" & ComboBox2.Text & "' order by CAT ASC"
-            cmd = New SqlCommand(str, sqlconn)
-            dr = cmd.ExecuteReader
-            While dr.Read
-                .Items.Add(dr("Category"))
-            End While
-            dr.Close()
-            cmd.Dispose()
-        End With
+        RefreshCategoryList(preserveSelection:=True)
+    End Sub
+
+    Private Sub SyncSelectedCategoryId()
+        If String.IsNullOrWhiteSpace(ComboBox1.Text) Then
+            CAT = Nothing
+            Return
+        End If
+
+        EnsureServiceAddConnectionOpen()
+        Dim sql As String = "SELECT TOP 1 CAT FROM Category_tbl WHERE Category = @Category"
+        If Not String.IsNullOrWhiteSpace(ComboBox2.Text) Then
+            sql &= " AND v_type = @v_type"
+        End If
+        sql &= " ORDER BY CAT ASC"
+
+        Using cmdLocal As New SqlCommand(sql, sqlconn)
+            cmdLocal.Parameters.Add("@Category", SqlDbType.VarChar, 100).Value = ComboBox1.Text.Trim()
+            If Not String.IsNullOrWhiteSpace(ComboBox2.Text) Then
+                cmdLocal.Parameters.Add("@v_type", SqlDbType.VarChar, 50).Value = ComboBox2.Text.Trim()
+            End If
+            Dim catObj As Object = cmdLocal.ExecuteScalar()
+            CAT = If(catObj Is Nothing OrElse IsDBNull(catObj), Nothing, catObj.ToString())
+        End Using
     End Sub
 
     Sub AutoNumber()
-        Dim number As String
-        str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx"
-        cmd = New SqlClient.SqlCommand(str, sqlconn)
-        With cmd
-            .Parameters.AddWithValue("@pfx", "SRN")
-            If IsDBNull(cmd.ExecuteScalar) Then
+        EnsureServiceAddConnectionOpen()
+
+        Dim sql As String = "SELECT MAX(NewNumber) FROM Autonumber WHERE pfx = @pfx"
+        Using cmdLocal As New SqlCommand(sql, sqlconn)
+            cmdLocal.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "SRN"
+            Dim currentNum As Object = cmdLocal.ExecuteScalar()
+
+            If currentNum Is Nothing OrElse IsDBNull(currentNum) OrElse String.IsNullOrWhiteSpace(currentNum.ToString()) Then
                 CreateNewAutoNumber()
-                Dim number1 As String
-                str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx"
-                cmd = New SqlClient.SqlCommand(str, sqlconn)
-                With cmd
-                    .Parameters.AddWithValue("@pfx  ", "SRN")
-                    number1 = Convert.ToString(cmd.ExecuteScalar)
-                    TextBox1.Text = number1
-                End With
-                cmd.ExecuteNonQuery()
-                cmd.Dispose()
+                Using cmdInit As New SqlCommand(sql, sqlconn)
+                    cmdInit.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "SRN"
+                    Dim initNum As Object = cmdInit.ExecuteScalar()
+                    TextBox1.Text = If(initNum Is Nothing OrElse IsDBNull(initNum), String.Empty, initNum.ToString())
+                End Using
             Else
-                number = Convert.ToString(cmd.ExecuteScalar)
-                TextBox1.Text = number
+                TextBox1.Text = currentNum.ToString()
             End If
-        End With
-        cmd.ExecuteNonQuery()
-        cmd.Dispose()
+        End Using
     End Sub
 
     Sub CreateNewAutoNumber()
         Try
-            Dim cmd As New SqlCommand
-            With cmd
-                .Connection = sqlconn
-                .CommandText = "SP_AutoNumber"
-                .CommandType = CommandType.StoredProcedure
-                .Parameters.AddWithValue("@pfx", "SRN")
-            End With
-            cmd.ExecuteScalar()
-            cmd.Dispose()
+            EnsureServiceAddConnectionOpen()
+            Using cmdLocal As New SqlCommand("SP_AutoNumber", sqlconn)
+                cmdLocal.CommandType = CommandType.StoredProcedure
+                cmdLocal.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "SRN"
+                cmdLocal.ExecuteNonQuery()
+            End Using
         Catch ex As Exception
-            MsgBox(ex.Message)
+            MsgBox(ex.Message, MsgBoxStyle.Critical, "AutoNumber Error")
         End Try
     End Sub
 
     Private Sub ComboBox2_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ComboBox2.SelectedIndexChanged
         If ComboBox2.SelectedIndex = 0 Then
             load2wopt()
-            loadcategory()
-        Else
+            RefreshCategoryList(preserveSelection:=True)
+        ElseIf ComboBox2.SelectedIndex >= 1 Then
             load4woptn()
-            loadcategory()
+            RefreshCategoryList(preserveSelection:=True)
         End If
     End Sub
 
+    Private Function ParsePriceOrZero(tb As TextBox) As Decimal
+        If tb Is Nothing Then Return 0D
+        Dim val As Decimal
+        If Decimal.TryParse(tb.Text.Trim(), val) Then
+            Return val
+        End If
+        Return 0D
+    End Function
+
     Sub saveservice()
+        EnsureServiceAddConnectionOpen()
+
         Dim txtsmall As TextBox = CType(Panel1.Controls.Find("txt_small", True).FirstOrDefault(), TextBox)
         Dim txtmedium As TextBox = CType(Panel1.Controls.Find("txt_medium", True).FirstOrDefault(), TextBox)
         Dim txtlarge As TextBox = CType(Panel1.Controls.Find("txt_large", True).FirstOrDefault(), TextBox)
         Dim txtextra As TextBox = CType(Panel1.Controls.Find("txt_Extra", True).FirstOrDefault(), TextBox)
 
-        query = "Insert into Service_tbl (SVC,CAT,Servicename,v_type,v_small,v_medium,v_large,v_xtrlrg,user_stamp,date_stamp) values
-                                        (@SVC,@CAT,@Servicename,@v_type,@v_small,@v_medium,@v_large,@v_xtrlrg,@user_stamp,@date_stamp)"
-        cmd = New SqlCommand(query, sqlconn)
-        If ComboBox2.SelectedIndex = 0 Then
-            With cmd.Parameters
-                .AddWithValue("@SVC", TextBox1.Text)
-                .AddWithValue("@CAT", CAT.ToString)
-                .AddWithValue("Servicename", TextBox2.Text)
-                .AddWithValue("@v_type", ComboBox2.Text)
-                .AddWithValue("@v_small", txtsmall.Text)
-                .AddWithValue("@v_medium", 0.00)
-                .AddWithValue("@v_large", txtlarge.Text)
-                .AddWithValue("@v_xtrlrg", 0.00)
-                .AddWithValue("@user_stamp", Fname)
-                .AddWithValue("@date_stamp", Date.Now)
-            End With
-        Else
-            With cmd.Parameters
-                .AddWithValue("@SVC", TextBox1.Text)
-                .AddWithValue("@CAT", CAT.ToString)
-                .AddWithValue("Servicename", TextBox2.Text)
-                .AddWithValue("@v_type", ComboBox2.Text)
-                .AddWithValue("@v_small", txtsmall.Text)
-                .AddWithValue("@v_medium", txtmedium.Text)
-                .AddWithValue("@v_large", txtlarge.Text)
-                .AddWithValue("@v_xtrlrg", txtextra.Text)
-                .AddWithValue("@user_stamp", Fname)
-                .AddWithValue("@date_stamp", Date.Now)
-            End With
-        End If
+        Dim insertSql As String = "INSERT INTO Service_tbl (SVC, CAT, Servicename, v_type, v_small, v_medium, v_large, v_xtrlrg, user_stamp, date_stamp) " &
+                                "VALUES (@SVC, @CAT, @Servicename, @v_type, @v_small, @v_medium, @v_large, @v_xtrlrg, @user_stamp, @date_stamp)"
 
-        cmd.ExecuteNonQuery()
-        cmd.Dispose()
+        Using cmdLocal As New SqlCommand(insertSql, sqlconn)
+            cmdLocal.Parameters.Add("@SVC", SqlDbType.VarChar, 50).Value = TextBox1.Text.Trim()
+            cmdLocal.Parameters.Add("@CAT", SqlDbType.VarChar, 50).Value = CAT
+            cmdLocal.Parameters.Add("@Servicename", SqlDbType.VarChar, 150).Value = TextBox2.Text.Trim()
+            cmdLocal.Parameters.Add("@v_type", SqlDbType.VarChar, 50).Value = ComboBox2.Text.Trim()
+
+            If ComboBox2.SelectedIndex = 0 Then
+                cmdLocal.Parameters.Add("@v_small", SqlDbType.Decimal).Value = ParsePriceOrZero(txtsmall)
+                cmdLocal.Parameters.Add("@v_medium", SqlDbType.Decimal).Value = 0D
+                cmdLocal.Parameters.Add("@v_large", SqlDbType.Decimal).Value = ParsePriceOrZero(txtlarge)
+                cmdLocal.Parameters.Add("@v_xtrlrg", SqlDbType.Decimal).Value = 0D
+            Else
+                cmdLocal.Parameters.Add("@v_small", SqlDbType.Decimal).Value = ParsePriceOrZero(txtsmall)
+                cmdLocal.Parameters.Add("@v_medium", SqlDbType.Decimal).Value = ParsePriceOrZero(txtmedium)
+                cmdLocal.Parameters.Add("@v_large", SqlDbType.Decimal).Value = ParsePriceOrZero(txtlarge)
+                cmdLocal.Parameters.Add("@v_xtrlrg", SqlDbType.Decimal).Value = ParsePriceOrZero(txtextra)
+            End If
+
+            cmdLocal.Parameters.Add("@user_stamp", SqlDbType.VarChar, 100).Value = If(String.IsNullOrWhiteSpace(Fname), "System", Fname)
+            cmdLocal.Parameters.Add("@date_stamp", SqlDbType.DateTime).Value = DateTime.Now
+            cmdLocal.ExecuteNonQuery()
+        End Using
     End Sub
 
     Private Sub save_btn_click()
-        Dim ExistingSVC As Boolean = False
-        Dim existing As Boolean = False
-        If CAT Is Nothing Then
-            MsgBox("Please select category", MsgBoxStyle.Critical)
-        Else
-            str = "Select * from Service_tbl"
-            cmd = New SqlCommand(str, sqlconn)
-            dr = cmd.ExecuteReader
-            While dr.Read
-                If dr("SVC").ToString.Equals(TextBox1.Text) Then
-                    ExistingSVC = True
-                ElseIf dr("CAT").ToString.Equals(CAT.ToString) And dr("Servicename").ToString.Equals(TextBox2.Text) And
-                    dr("v_type").ToString.Equals(ComboBox2.Text) Then
-                    existing = True
-                End If
-            End While
-            dr.Close()
-            cmd.Dispose()
+        Dim svcCode As String = TextBox1.Text.Trim()
+        Dim svcName As String = TextBox2.Text.Trim()
+        Dim catName As String = ComboBox1.Text.Trim()
+        Dim vType As String = ComboBox2.Text.Trim()
 
-            If ExistingSVC = True Then
-                MsgBox("SVC already exist", MsgBoxStyle.Critical)
-            ElseIf existing = True Then
-                MsgBox("Service name already exist", MsgBoxStyle.Critical)
-            ElseIf TextBox2.Text = "" Then
-                MsgBox("Invalid Service name", MsgBoxStyle.Critical)
-            ElseIf ComboBox1.Text Is Nothing Then
-                MsgBox("Invalid Category", MsgBoxStyle.Critical)
-            ElseIf ComboBox2.Text Is Nothing Then
-                MsgBox("Invalid Vehicle type", MsgBoxStyle.Critical)
-            Else
-                saveservice()
-                ServiceManagement.readservices()
-                CreateNewAutoNumber()
-                AutoNumber()
-                MsgBox("Service Successfulyy save", MsgBoxStyle.Information)
-                cleartext()
-            End If
+        If String.IsNullOrWhiteSpace(vType) Then
+            MsgBox("Please select a vehicle type.", MsgBoxStyle.Critical)
+            Return
         End If
 
+        If String.IsNullOrWhiteSpace(catName) OrElse String.IsNullOrWhiteSpace(CAT) Then
+            MsgBox("Please select a category.", MsgBoxStyle.Critical)
+            Return
+        End If
+
+        If String.IsNullOrWhiteSpace(svcName) Then
+            MsgBox("Invalid service name.", MsgBoxStyle.Critical)
+            Return
+        End If
+
+        EnsureServiceAddConnectionOpen()
+
+        Dim existingSVC As Boolean = False
+        Dim existingName As Boolean = False
+
+        Dim checkSql As String = "SELECT SVC, CAT, Servicename, v_type FROM Service_tbl"
+        Using cmdCheck As New SqlCommand(checkSql, sqlconn)
+            Using drCheck As SqlDataReader = cmdCheck.ExecuteReader()
+                While drCheck.Read()
+                    If String.Equals(drCheck("SVC").ToString().Trim(), svcCode, StringComparison.OrdinalIgnoreCase) Then
+                        existingSVC = True
+                    ElseIf String.Equals(drCheck("CAT").ToString().Trim(), CAT, StringComparison.OrdinalIgnoreCase) AndAlso
+                           String.Equals(drCheck("Servicename").ToString().Trim(), svcName, StringComparison.OrdinalIgnoreCase) AndAlso
+                           String.Equals(drCheck("v_type").ToString().Trim(), vType, StringComparison.OrdinalIgnoreCase) Then
+                        existingName = True
+                    End If
+                End While
+            End Using
+        End Using
+
+        If existingSVC Then
+            MsgBox("Service number (SVC) already exists.", MsgBoxStyle.Critical)
+            Return
+        End If
+
+        If existingName Then
+            MsgBox("Service name already exists for this category and vehicle type.", MsgBoxStyle.Critical)
+            Return
+        End If
+
+        saveservice()
+        CreateNewAutoNumber()
+        AutoNumber()
+        cleartext()
+        ServiceManagement.readservices()
+        MsgBox("Service successfully saved.", MsgBoxStyle.Information)
     End Sub
 
     Sub cleartext()
         TextBox2.Clear()
-        ComboBox1.Text = Nothing
-        ComboBox2.Text = Nothing
+        CAT = Nothing
+        ComboBox1.SelectedIndex = -1
+        ComboBox1.Text = String.Empty
+        ComboBox2.SelectedIndex = -1
+        ComboBox2.Text = String.Empty
+        Panel1.Controls.Clear()
+    End Sub
+
+    Private Sub ComboBox1_DropDown(sender As Object, e As EventArgs) Handles ComboBox1.DropDown
+        RefreshCategoryList(preserveSelection:=True)
     End Sub
 
     Private Sub ComboBox1_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ComboBox1.SelectedIndexChanged
-        str = "Select * from Category_tbl where Category = '" & ComboBox1.Text & "'"
-        cmd = New SqlCommand(str, sqlconn)
-        dr = cmd.ExecuteReader
-        While dr.Read
-            CAT = dr("CAT").ToString
-        End While
-        dr.Close()
-        cmd.Dispose()
-
+        SyncSelectedCategoryId()
     End Sub
 
     Sub updatebuttons()
-        Dim btnupdate As New Button
-        Dim btncncl As New Button
-        With btnupdate
-            .Text = "Update Service"
-            .Name = "btn_updtservice"
-            .Size = New Size(177, 26)
-            .Location = New Point(3, 21)
-            .BackColor = Color.DarkGreen
-            .ForeColor = Color.White
+        Panel2.Controls.Clear()
+
+        Dim btnupdate As New Button With {
+            .Text = "Update Service",
+            .Name = "btn_updtservice",
+            .Size = New Size(177, 26),
+            .Location = New Point(3, 21),
+            .BackColor = Color.DarkGreen,
+            .ForeColor = Color.White,
             .FlatStyle = FlatStyle.Flat
-        End With
-        With btncncl
-            .Text = "Cancel"
-            .Name = "btn_cancel"
-            .Size = New Size(177, 26)
-            .Location = New Point(214, 21)
-            .BackColor = Color.Red
-            .ForeColor = Color.Black
+        }
+
+        Dim btncncl As New Button With {
+            .Text = "Cancel",
+            .Name = "btn_cancel",
+            .Size = New Size(177, 26),
+            .Location = New Point(214, 21),
+            .BackColor = Color.Red,
+            .ForeColor = Color.Black,
             .FlatStyle = FlatStyle.Flat
-        End With
+        }
+
         Panel2.Controls.Add(btnupdate)
         Panel2.Controls.Add(btncncl)
 
         AddHandler btnupdate.Click, AddressOf update_btn_click
         AddHandler btncncl.Click, AddressOf exit_btn_click
-
     End Sub
 
     Private Sub update_btn_click()
-        If TextBox2.Text = "" Then
-            MsgBox("Invalid Service name", MsgBoxStyle.Critical)
-        ElseIf ComboBox1.Text Is Nothing Then
-            MsgBox("Invalid Category", MsgBoxStyle.Critical)
-        ElseIf ComboBox2.Text Is Nothing Then
-            MsgBox("Invalid Vehicle type", MsgBoxStyle.Critical)
-        Else
-            updateservice()
-            addbuttons()
-            ServiceManagement.readservices()
-            AutoNumber()
-            cleartext()
-
-            MsgBox("Service Successfulyy update", MsgBoxStyle.Information)
-
+        If String.IsNullOrWhiteSpace(TextBox2.Text) Then
+            MsgBox("Invalid service name.", MsgBoxStyle.Critical)
+            Return
         End If
+
+        If String.IsNullOrWhiteSpace(ComboBox1.Text) OrElse String.IsNullOrWhiteSpace(CAT) Then
+            MsgBox("Invalid category.", MsgBoxStyle.Critical)
+            Return
+        End If
+
+        If String.IsNullOrWhiteSpace(ComboBox2.Text) Then
+            MsgBox("Invalid vehicle type.", MsgBoxStyle.Critical)
+            Return
+        End If
+
+        updateservice()
+        addbuttons()
+        cleartext()
+        AutoNumber()
+        ServiceManagement.readservices()
+        MsgBox("Service successfully updated.", MsgBoxStyle.Information)
     End Sub
 
     Sub updateservice()
+        EnsureServiceAddConnectionOpen()
+
         Dim txtsmall As TextBox = CType(Panel1.Controls.Find("txt_small", True).FirstOrDefault(), TextBox)
         Dim txtmedium As TextBox = CType(Panel1.Controls.Find("txt_medium", True).FirstOrDefault(), TextBox)
         Dim txtlarge As TextBox = CType(Panel1.Controls.Find("txt_large", True).FirstOrDefault(), TextBox)
         Dim txtextra As TextBox = CType(Panel1.Controls.Find("txt_Extra", True).FirstOrDefault(), TextBox)
 
-        query = "Update Service_tbl set CAT = @CAT,Servicename = @Servicename,v_type = @v_type,v_small = @v_small,v_medium = @v_medium,
-                v_large = @v_large,v_xtrlrg = @v_xtrlrg where SVC = @SVC"
-        cmd = New SqlCommand(query, sqlconn)
-        If ComboBox2.SelectedIndex = 0 Then
-            With cmd.Parameters
-                .AddWithValue("@SVC", TextBox1.Text)
-                .AddWithValue("@CAT", CAT.ToString)
-                .AddWithValue("Servicename", TextBox2.Text)
-                .AddWithValue("@v_type", ComboBox2.Text)
-                .AddWithValue("@v_small", txtsmall.Text)
-                .AddWithValue("@v_medium", 0.00)
-                .AddWithValue("@v_large", txtlarge.Text)
-                .AddWithValue("@v_xtrlrg", 0.00)
+        Dim updateSql As String = "UPDATE Service_tbl SET CAT = @CAT, Servicename = @Servicename, v_type = @v_type, " &
+                                "v_small = @v_small, v_medium = @v_medium, v_large = @v_large, v_xtrlrg = @v_xtrlrg " &
+                                "WHERE SVC = @SVC"
 
-            End With
-        Else
-            With cmd.Parameters
-                .AddWithValue("@SVC", TextBox1.Text)
-                .AddWithValue("@CAT", CAT.ToString)
-                .AddWithValue("Servicename", TextBox2.Text)
-                .AddWithValue("@v_type", ComboBox2.Text)
-                .AddWithValue("@v_small", txtsmall.Text)
-                .AddWithValue("@v_medium", txtmedium.Text)
-                .AddWithValue("@v_large", txtlarge.Text)
-                .AddWithValue("@v_xtrlrg", txtextra.Text)
+        Using cmdLocal As New SqlCommand(updateSql, sqlconn)
+            cmdLocal.Parameters.Add("@SVC", SqlDbType.VarChar, 50).Value = TextBox1.Text.Trim()
+            cmdLocal.Parameters.Add("@CAT", SqlDbType.VarChar, 50).Value = CAT
+            cmdLocal.Parameters.Add("@Servicename", SqlDbType.VarChar, 150).Value = TextBox2.Text.Trim()
+            cmdLocal.Parameters.Add("@v_type", SqlDbType.VarChar, 50).Value = ComboBox2.Text.Trim()
 
-            End With
-        End If
+            If ComboBox2.SelectedIndex = 0 Then
+                cmdLocal.Parameters.Add("@v_small", SqlDbType.Decimal).Value = ParsePriceOrZero(txtsmall)
+                cmdLocal.Parameters.Add("@v_medium", SqlDbType.Decimal).Value = 0D
+                cmdLocal.Parameters.Add("@v_large", SqlDbType.Decimal).Value = ParsePriceOrZero(txtlarge)
+                cmdLocal.Parameters.Add("@v_xtrlrg", SqlDbType.Decimal).Value = 0D
+            Else
+                cmdLocal.Parameters.Add("@v_small", SqlDbType.Decimal).Value = ParsePriceOrZero(txtsmall)
+                cmdLocal.Parameters.Add("@v_medium", SqlDbType.Decimal).Value = ParsePriceOrZero(txtmedium)
+                cmdLocal.Parameters.Add("@v_large", SqlDbType.Decimal).Value = ParsePriceOrZero(txtlarge)
+                cmdLocal.Parameters.Add("@v_xtrlrg", SqlDbType.Decimal).Value = ParsePriceOrZero(txtextra)
+            End If
 
-        cmd.ExecuteNonQuery()
-        cmd.Dispose()
+            cmdLocal.ExecuteNonQuery()
+        End Using
+    End Sub
+
+    Private Sub Panel1_Paint(sender As Object, e As PaintEventArgs) Handles Panel1.Paint
+
     End Sub
 End Class

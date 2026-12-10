@@ -220,7 +220,7 @@ Partial Class Customer_add
         'Label8
         '
         Me.Label8.AutoSize = True
-        Me.Label8.Location = New System.Drawing.Point(12, 65)
+        Me.Label8.Location = New System.Drawing.Point(228, 25)
         Me.Label8.Name = "Label8"
         Me.Label8.Size = New System.Drawing.Size(31, 13)
         Me.Label8.TabIndex = 13
@@ -229,7 +229,7 @@ Partial Class Customer_add
         'Label7
         '
         Me.Label7.AutoSize = True
-        Me.Label7.Location = New System.Drawing.Point(228, 26)
+        Me.Label7.Location = New System.Drawing.Point(13, 66)
         Me.Label7.Name = "Label7"
         Me.Label7.Size = New System.Drawing.Size(71, 13)
         Me.Label7.TabIndex = 12
@@ -237,7 +237,7 @@ Partial Class Customer_add
         '
         'TextBox7
         '
-        Me.TextBox7.Location = New System.Drawing.Point(231, 42)
+        Me.TextBox7.Location = New System.Drawing.Point(15, 82)
         Me.TextBox7.Name = "TextBox7"
         Me.TextBox7.Size = New System.Drawing.Size(197, 20)
         Me.TextBox7.TabIndex = 9
@@ -264,7 +264,7 @@ Partial Class Customer_add
         Me.ComboBox1.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
         Me.ComboBox1.FormattingEnabled = True
         Me.ComboBox1.Items.AddRange(New Object() {"2 Wheels", "4 Wheels"})
-        Me.ComboBox1.Location = New System.Drawing.Point(15, 81)
+        Me.ComboBox1.Location = New System.Drawing.Point(231, 41)
         Me.ComboBox1.Name = "ComboBox1"
         Me.ComboBox1.Size = New System.Drawing.Size(197, 21)
         Me.ComboBox1.TabIndex = 7

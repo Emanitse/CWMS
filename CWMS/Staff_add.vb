@@ -324,6 +324,14 @@ Public Class Staff_add
         Return cmd
     End Function
 
+    Private Function GetMiddleNameDbValue() As Object
+        Dim mname As String = txt_mname.Text.Trim()
+        If String.IsNullOrWhiteSpace(mname) Then
+            Return DBNull.Value
+        End If
+        Return mname
+    End Function
+
     Private Function ValidateEmployeeInputs() As Boolean
         ConfigureTextBoxLimits()
 
@@ -342,7 +350,6 @@ Public Class Staff_add
 
         If String.IsNullOrWhiteSpace(empId) OrElse
            String.IsNullOrWhiteSpace(fname) OrElse
-           String.IsNullOrWhiteSpace(mname) OrElse
            String.IsNullOrWhiteSpace(lname) OrElse
            String.IsNullOrWhiteSpace(address) Then
             MsgBox("Please fill in all required fields.", MsgBoxStyle.Exclamation, "Missing Information")
@@ -361,10 +368,12 @@ Public Class Staff_add
             Return False
         End If
 
-        If mname.Length < MinMiddleNameLength OrElse mname.Length > MaxMiddleNameLength Then
-            MsgBox($"Middle Name must be between {MinMiddleNameLength} and {MaxMiddleNameLength} characters.", MsgBoxStyle.Exclamation, "Invalid Input")
-            txt_mname.Focus()
-            Return False
+        If Not String.IsNullOrWhiteSpace(mname) Then
+            If mname.Length < MinMiddleNameLength OrElse mname.Length > MaxMiddleNameLength Then
+                MsgBox($"Middle Name must be between {MinMiddleNameLength} and {MaxMiddleNameLength} characters.", MsgBoxStyle.Exclamation, "Invalid Input")
+                txt_mname.Focus()
+                Return False
+            End If
         End If
 
         If lname.Length < MinLastNameLength OrElse lname.Length > MaxLastNameLength Then
@@ -518,7 +527,7 @@ Public Class Staff_add
             Using cmd As SqlCommand = CreateCommand(insertSql, CommandType.Text)
                 cmd.Parameters.Add("@Staffid", SqlDbType.VarChar, 50).Value = Txt_EmpID.Text.Trim()
                 cmd.Parameters.Add("@Fname", SqlDbType.VarChar, 100).Value = txt_fname.Text.Trim()
-                cmd.Parameters.Add("@Mname", SqlDbType.VarChar, 100).Value = txt_mname.Text.Trim()
+                cmd.Parameters.Add("@Mname", SqlDbType.VarChar, 100).Value = GetMiddleNameDbValue()
                 cmd.Parameters.Add("@Lname", SqlDbType.VarChar, 100).Value = txt_lname.Text.Trim()
                 cmd.Parameters.Add("@Extension", SqlDbType.VarChar, 50).Value = cb_ext.Text.Trim()
                 cmd.Parameters.Add("@Address", SqlDbType.VarChar, 255).Value = txt_address.Text.Trim()
@@ -554,7 +563,7 @@ Public Class Staff_add
                 Using cmd As SqlCommand = CreateCommand(updateSql, CommandType.Text)
                     cmd.Parameters.Add("@Staffid", SqlDbType.VarChar, 50).Value = Txt_EmpID.Text.Trim()
                     cmd.Parameters.Add("@Fname", SqlDbType.VarChar, 100).Value = txt_fname.Text.Trim()
-                    cmd.Parameters.Add("@Mname", SqlDbType.VarChar, 100).Value = txt_mname.Text.Trim()
+                    cmd.Parameters.Add("@Mname", SqlDbType.VarChar, 100).Value = GetMiddleNameDbValue()
                     cmd.Parameters.Add("@Lname", SqlDbType.VarChar, 100).Value = txt_lname.Text.Trim()
                     cmd.Parameters.Add("@Extension", SqlDbType.VarChar, 50).Value = cb_ext.Text.Trim()
                     cmd.Parameters.Add("@Address", SqlDbType.VarChar, 255).Value = txt_address.Text.Trim()
@@ -571,7 +580,7 @@ Public Class Staff_add
                 Using cmd As SqlCommand = CreateCommand(updateSql, CommandType.Text)
                     cmd.Parameters.Add("@Staffid", SqlDbType.VarChar, 50).Value = Txt_EmpID.Text.Trim()
                     cmd.Parameters.Add("@Fname", SqlDbType.VarChar, 100).Value = txt_fname.Text.Trim()
-                    cmd.Parameters.Add("@Mname", SqlDbType.VarChar, 100).Value = txt_mname.Text.Trim()
+                    cmd.Parameters.Add("@Mname", SqlDbType.VarChar, 100).Value = GetMiddleNameDbValue()
                     cmd.Parameters.Add("@Lname", SqlDbType.VarChar, 100).Value = txt_lname.Text.Trim()
                     cmd.Parameters.Add("@Extension", SqlDbType.VarChar, 50).Value = cb_ext.Text.Trim()
                     cmd.Parameters.Add("@Address", SqlDbType.VarChar, 255).Value = txt_address.Text.Trim()
@@ -639,16 +648,20 @@ Public Class Staff_add
 
         Dim existingid As Boolean = False
         Dim existingname As Boolean = False
+        Dim inputFname As String = txt_fname.Text.Trim()
+        Dim inputMname As String = txt_mname.Text.Trim()
+        Dim inputLname As String = txt_lname.Text.Trim()
 
         Dim checkSql As String = "SELECT Staffid, Fname, Mname, Lname FROM Staff_Tbl WITH (NOLOCK)"
         Using cmd As SqlCommand = CreateCommand(checkSql, CommandType.Text)
             Using dr As SqlDataReader = cmd.ExecuteReader()
                 While dr.Read()
+                    Dim dbMname As String = If(IsDBNull(dr("Mname")), "", dr("Mname").ToString().Trim())
                     If dr("Staffid").ToString().Equals(Txt_EmpID.Text.Trim(), StringComparison.OrdinalIgnoreCase) Then
                         existingid = True
-                    ElseIf dr("Fname").ToString().Equals(txt_fname.Text.Trim(), StringComparison.OrdinalIgnoreCase) AndAlso
-                           dr("Mname").ToString().Equals(txt_mname.Text.Trim(), StringComparison.OrdinalIgnoreCase) AndAlso
-                           dr("Lname").ToString().Equals(txt_lname.Text.Trim(), StringComparison.OrdinalIgnoreCase) Then
+                    ElseIf dr("Fname").ToString().Equals(inputFname, StringComparison.OrdinalIgnoreCase) AndAlso
+                           dbMname.Equals(inputMname, StringComparison.OrdinalIgnoreCase) AndAlso
+                           dr("Lname").ToString().Equals(inputLname, StringComparison.OrdinalIgnoreCase) Then
                         existingname = True
                     End If
                 End While

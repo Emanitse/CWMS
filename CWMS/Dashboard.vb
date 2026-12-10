@@ -41,6 +41,10 @@ Public Class Dashboard
         Return MyBase.ProcessCmdKey(msg, keyData)
     End Function
 
+    ' Keep all left sidebar buttons and Scan QR (Button8) in their original Designer positions
+    Public Sub AdjustSidebarButtonPositions()
+    End Sub
+
     Private Function ReplaceIgnoreCase(ByVal source As String,
                                        ByVal oldValue As String,
                                        ByVal newValue As String) As String
@@ -81,6 +85,19 @@ Public Class Dashboard
     End Function
 
     Private Function ResolveCurrentUserLevel() As String
+        If Not String.IsNullOrWhiteSpace(Userlevel) AndAlso
+           Not String.Equals(Userlevel.Trim(), "NULL", StringComparison.OrdinalIgnoreCase) Then
+            Return Userlevel.Trim()
+        End If
+
+        If Label2 IsNot Nothing AndAlso Not Label2.IsDisposed Then
+            Dim lblVal As String = If(Label2.Text, "").Trim()
+            If Not String.IsNullOrWhiteSpace(lblVal) AndAlso
+               Not String.Equals(lblVal, "NULL", StringComparison.OrdinalIgnoreCase) Then
+                Return lblVal
+            End If
+        End If
+
         For Each varName In {"Userlevel", "UserLevel", "userlevel", "UserRole", "Role", "CurrentRole", "CurrentUserLevel"}
             Dim val As String = TryReadGlobalOrFormString(varName)
             If Not String.IsNullOrWhiteSpace(val) AndAlso
@@ -103,35 +120,6 @@ Public Class Dashboard
                 End If
             Next
         Next
-
-        Try
-            Dim userKey As String = ""
-            For Each keyName In {"Username", "UserName", "UserStamp", "User_id", "UserId", "UID", "Fname", "UserFname"}
-                userKey = TryReadGlobalOrFormString(keyName)
-                If Not String.IsNullOrWhiteSpace(userKey) Then
-                    Exit For
-                End If
-            Next
-
-            If Not String.IsNullOrWhiteSpace(userKey) Then
-                EnsureConnectionOpen()
-                Dim sql As String = "
-                    SELECT TOP 1 COALESCE(TRY_CONVERT(VARCHAR(100), Userlevel), '')
-                    FROM User_tbl
-                    WHERE Username = @UserKey
-                       OR CONVERT(VARCHAR(100), UserID) = @UserKey
-                       OR Fname = @UserKey;"
-
-                Using cmd As New SqlCommand(sql, sqlconn)
-                    cmd.Parameters.AddWithValue("@UserKey", userKey.Trim())
-                    Dim obj = cmd.ExecuteScalar()
-                    If obj IsNot Nothing AndAlso Not IsDBNull(obj) Then
-                        Return obj.ToString().Trim()
-                    End If
-                End Using
-            End If
-        Catch
-        End Try
 
         Return ""
     End Function
@@ -369,14 +357,11 @@ Public Class Dashboard
         End If
 
         Dim countToUse As Integer = currentSlotCount
-        Dim existingNums As HashSet(Of Integer) = Nothing
-
         If countToUse < 0 Then
             Try
-                existingNums = GetExistingSlotNumbers()
-                countToUse = existingNums.Count
+                countToUse = GetExistingSlotNumbers().Count
             Catch
-                countToUse = 0
+                countToUse = If(FlowLayoutPanel1 IsNot Nothing, FlowLayoutPanel1.Controls.Count, MinimumRemovableSlotCount)
             End Try
         End If
 
@@ -1532,6 +1517,7 @@ Public Class Dashboard
         EnsureSlotActionButtons()
         InitializeDailySummaryUI()
         loadslots()
+        AdjustSidebarButtonPositions()
         InitializeStaffAvailableWatcher()
     End Sub
 
@@ -1548,6 +1534,7 @@ Public Class Dashboard
             knownWaitingTransactions.Clear()
             ResetSlotsForNewDay(onlyPreviousDays:=False)
             loadslots()
+            AdjustSidebarButtonPositions()
 
             If Application.OpenForms().OfType(Of Transaction)().Any() Then
                 Transaction.readslotavailable()
@@ -1686,6 +1673,7 @@ Public Class Dashboard
         Dts.Show()
         EnsureSlotActionButtons()
         loadslots()
+        AdjustSidebarButtonPositions()
         PositionQueuePanelBesideFlow()
         PositionDailySummaryUI()
     End Sub
@@ -1854,10 +1842,7 @@ Public Class Dashboard
 
         PositionDailySummaryUI()
         RefreshDailySummaryCounts()
-
     End Sub
-
-
 
     Private Sub PositionDailySummaryUI()
         If pnlDailySummary Is Nothing OrElse pnlDailySummary.IsDisposed Then Return
@@ -1972,8 +1957,6 @@ Public Class Dashboard
         lblTodayStaffOnDuty.Text = $"Staff On Duty: {staffOnDutyCount}"
         lblTodayCustomers.ForeColor = Color.Black
         lblTodayStaffOnDuty.ForeColor = Color.Black
-        lblTodayCustomers.Text = $"Customers Today: {customerCount}"
-        lblTodayStaffOnDuty.Text = $"Staff On Duty: {staffOnDutyCount}"
     End Sub
 
     Private Sub PositionQueuePanelBesideFlow()

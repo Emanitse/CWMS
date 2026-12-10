@@ -76,8 +76,27 @@ Public Class AddUser
         End If
     End Sub
 
+    Private Sub ConfigureTextBoxRestrictions()
+        TextBox1.ReadOnly = True
+        TextBox1.TabStop = False
+
+        TextBox2.MaxLength = 50
+        TextBox3.MaxLength = 50
+        TextBox4.MaxLength = 50
+
+        TextBox6.MaxLength = 25
+
+        TextBox7.MaxLength = 16
+        TextBox8.MaxLength = 16
+
+        Button1.CausesValidation = False
+        Button2.CausesValidation = False
+    End Sub
+
     Private Sub AddUser_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Connect()
+        ConfigureTextBoxRestrictions()
+        LoadSuffixes()
         CenterWithinPanel1()
     End Sub
 
@@ -87,6 +106,50 @@ Public Class AddUser
 
     Private Sub AddUser_Resize(sender As Object, e As EventArgs) Handles Me.Resize
         CenterWithinPanel1()
+    End Sub
+
+    Sub LoadSuffixes()
+        With ComboBox5
+            .Items.Clear()
+            .DropDownStyle = ComboBoxStyle.DropDown
+            .Items.AddRange(New Object() {
+              " ",
+              "Jr.",
+              "Sr.",
+              "II",
+              "III",
+              "IV",
+              "V",
+              "VI",
+              "VII",
+              "VIII",
+              "IX",
+              "X",
+              "1st",
+              "2nd",
+              "3rd"
+            })
+            .SelectedIndex = 0
+        End With
+    End Sub
+
+    Private Function GetSuffixValue() As String
+        If ComboBox5 Is Nothing Then Return ""
+        Return If(ComboBox5.Text, "").Trim()
+    End Function
+
+    Public Sub SetSuffixValue(suffixValue As String)
+        If ComboBox5.Items.Count = 0 Then
+            LoadSuffixes()
+        End If
+
+        Dim cleanSuffix As String = If(suffixValue, "").Trim()
+        Dim matchIndex As Integer = ComboBox5.FindStringExact(cleanSuffix)
+        If matchIndex >= 0 Then
+            ComboBox5.SelectedIndex = matchIndex
+        Else
+            ComboBox5.Text = cleanSuffix
+        End If
     End Sub
 
     Sub loadupdatebuttons()
@@ -121,6 +184,8 @@ Public Class AddUser
     End Sub
 
     Private Sub Updatebutton_Click()
+        confirmpass = (TextBox7.Text = TextBox8.Text)
+
         If TextBox2.Text = "" Then
             MsgBox("First name is required!", MsgBoxStyle.Critical, "Error")
         ElseIf confirmpass = False Then
@@ -159,7 +224,7 @@ Public Class AddUser
             .Parameters.AddWithValue("@Fname", TextBox2.Text)
             .Parameters.AddWithValue("@Mname", TextBox3.Text)
             .Parameters.AddWithValue("@Lname", TextBox4.Text)
-            .Parameters.AddWithValue("@Suffix", TextBox5.Text)
+            .Parameters.AddWithValue("@Suffix", GetSuffixValue())
             .Parameters.AddWithValue("@Userlevel", ComboBox1.SelectedItem.ToString())
             If PictureBox1.Image IsNot Nothing Then
                 Dim ms As New MemoryStream()
@@ -212,6 +277,9 @@ Public Class AddUser
     Private Sub Savebutton_Click()
         Dim existingid As Boolean = False
         Dim existingname As Boolean = False
+        Dim enteredSuffix As String = GetSuffixValue()
+
+        confirmpass = (TextBox7.Text = TextBox8.Text)
 
         str = "Select * from Users"
         cmd = New SqlCommand(str, sqlconn)
@@ -219,8 +287,10 @@ Public Class AddUser
         While dr.Read
             If dr("UserID").ToString.Equals(TextBox1.Text) Then
                 existingid = True
-            ElseIf dr("Fname").ToString.Equals(TextBox2.Text) And dr("Mname").ToString.Equals(TextBox3.Text) And dr("Lname").ToString.Equals(TextBox4.Text) And
-                   dr("Suffix").ToString.Equals(TextBox5.Text) Then
+            ElseIf dr("Fname").ToString.Equals(TextBox2.Text) AndAlso
+                   dr("Mname").ToString.Equals(TextBox3.Text) AndAlso
+                   dr("Lname").ToString.Equals(TextBox4.Text) AndAlso
+                   dr("Suffix").ToString.Trim().Equals(enteredSuffix, StringComparison.OrdinalIgnoreCase) Then
                 existingname = True
             End If
         End While
@@ -259,7 +329,7 @@ Public Class AddUser
                 .Parameters.AddWithValue("@Fname", TextBox2.Text)
                 .Parameters.AddWithValue("@Mname", TextBox3.Text)
                 .Parameters.AddWithValue("@Lname", TextBox4.Text)
-                .Parameters.AddWithValue("@Suffix", TextBox5.Text)
+                .Parameters.AddWithValue("@Suffix", enteredSuffix)
                 .Parameters.AddWithValue("@Userlevel", ComboBox1.SelectedItem.ToString())
                 If PictureBox1.Image IsNot Nothing Then
                     Dim ms As New MemoryStream()
@@ -285,10 +355,15 @@ Public Class AddUser
         TextBox2.Clear()
         TextBox3.Clear()
         TextBox4.Clear()
-        TextBox5.Clear()
+        If ComboBox5.Items.Count > 0 Then
+            ComboBox5.SelectedIndex = 0
+        Else
+            ComboBox5.Text = ""
+        End If
         TextBox6.Clear()
         TextBox7.Clear()
         TextBox8.Clear()
+        confirmpass = False
         ComboBox1.SelectedIndex = -1
         PictureBox1.Image = Nothing
     End Sub
@@ -377,41 +452,116 @@ Public Class AddUser
     End Sub
 
     Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
-        If TextBox7.PasswordChar = "●" Then
+        If TextBox7.PasswordChar <> "●"c Then
+            TextBox7.PasswordChar = "●"c
             Button1.BackgroundImage = My.Resources.visibility_off_24dp_2854C5_FILL0_wght400_GRAD0_opsz24
-            TextBox7.PasswordChar = ""
         Else
-            Button1.BackgroundImage = My.Resources.visibility_24dp_2854C5_FILL0_wght400_GRAD0_opsz24
-            TextBox7.PasswordChar = "●"
+            TextBox7.PasswordChar = ControlChars.NullChar
+            Button1.BackgroundImage = My.Resources.visibility_off_24dp_2854C5_FILL0_wght400_GRAD0_opsz24
         End If
     End Sub
 
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
-        If TextBox8.PasswordChar = "●" Then
+        If TextBox8.PasswordChar <> "●"c Then
+            TextBox8.PasswordChar = "●"c
             Button2.BackgroundImage = My.Resources.visibility_off_24dp_2854C5_FILL0_wght400_GRAD0_opsz24
-            TextBox8.PasswordChar = ""
         Else
-            Button2.BackgroundImage = My.Resources.visibility_24dp_2854C5_FILL0_wght400_GRAD0_opsz24
-            TextBox8.PasswordChar = "●"
+            TextBox8.PasswordChar = ControlChars.NullChar
+            Button2.BackgroundImage = My.Resources.visibility_off_24dp_2854C5_FILL0_wght400_GRAD0_opsz24
+        End If
+    End Sub
+
+    Private Sub TextBox8_Validated(sender As Object, e As EventArgs) Handles TextBox8.Validated
+        confirmpass = (Not String.IsNullOrEmpty(TextBox8.Text)) AndAlso (TextBox8.Text = TextBox7.Text)
+    End Sub
+
+    Private Sub NameTextBoxes_KeyPress(sender As Object, e As KeyPressEventArgs) _
+        Handles TextBox2.KeyPress, TextBox3.KeyPress, TextBox4.KeyPress
+
+        If Char.IsControl(e.KeyChar) Then Return
+
+        Dim tb As TextBox = DirectCast(sender, TextBox)
+        Dim isAllowedChar As Boolean = Char.IsLetter(e.KeyChar) OrElse
+                                       e.KeyChar = " "c OrElse
+                                       e.KeyChar = "-"c OrElse
+                                       e.KeyChar = "'"c
+
+        If Not isAllowedChar Then
+            e.Handled = True
+            Return
+        End If
+
+        If e.KeyChar = " "c Then
+            If tb.SelectionStart = 0 AndAlso String.IsNullOrEmpty(tb.Text) Then
+                e.Handled = True
+            ElseIf tb.SelectionStart > 0 AndAlso tb.Text(tb.SelectionStart - 1) = " "c Then
+                e.Handled = True
+            End If
+        End If
+    End Sub
+
+    Private Sub NameTextBoxes_TextChanged(sender As Object, e As EventArgs) _
+        Handles TextBox2.TextChanged, TextBox3.TextChanged, TextBox4.TextChanged
+
+        Dim tb As TextBox = DirectCast(sender, TextBox)
+        Dim cleaned As String = Regex.Replace(tb.Text, "[^a-zA-Z\s'\-]", "")
+        cleaned = Regex.Replace(cleaned, "\s{2,}", " ")
+
+        If cleaned <> tb.Text Then
+            Dim pos As Integer = Math.Min(tb.SelectionStart, cleaned.Length)
+            tb.Text = cleaned
+            tb.SelectionStart = Math.Max(0, pos)
+        End If
+    End Sub
+
+    Private Sub TextBox6_KeyPress(sender As Object, e As KeyPressEventArgs) Handles TextBox6.KeyPress
+        If Char.IsControl(e.KeyChar) Then Return
+
+        Dim isAllowed As Boolean = Char.IsLetterOrDigit(e.KeyChar) OrElse
+                                   e.KeyChar = "_"c OrElse
+                                   e.KeyChar = "."c
+        If Not isAllowed Then
+            e.Handled = True
+        End If
+    End Sub
+
+    Private Sub TextBox6_TextChanged(sender As Object, e As EventArgs) Handles TextBox6.TextChanged
+        Dim cleaned As String = Regex.Replace(TextBox6.Text, "[^a-zA-Z0-9._]", "")
+        If cleaned <> TextBox6.Text Then
+            Dim pos As Integer = Math.Min(TextBox6.SelectionStart, cleaned.Length)
+            TextBox6.Text = cleaned
+            TextBox6.SelectionStart = Math.Max(0, pos)
+        End If
+    End Sub
+
+    Private Sub PasswordTextBoxes_KeyPress(sender As Object, e As KeyPressEventArgs) _
+        Handles TextBox7.KeyPress, TextBox8.KeyPress
+
+        If Char.IsWhiteSpace(e.KeyChar) Then
+            e.Handled = True
         End If
     End Sub
 
     Private Sub TextBox8_TextChanged(sender As Object, e As EventArgs) Handles TextBox8.TextChanged
-
-    End Sub
-
-    Private Sub TextBox8_Validated(sender As Object, e As EventArgs) Handles TextBox8.Validated
-        If TextBox8.Text = TextBox7.Text Then
-            confirmpass = True
-        Else
-            confirmpass = False
-            MsgBox("Failed to confirmed password", MsgBoxStyle.Critical)
-            TextBox8.Focus()
+        Dim cleaned As String = Regex.Replace(TextBox8.Text, "\s+", "")
+        If cleaned <> TextBox8.Text Then
+            Dim pos As Integer = Math.Min(TextBox8.SelectionStart, cleaned.Length)
+            TextBox8.Text = cleaned
+            TextBox8.SelectionStart = Math.Max(0, pos)
         End If
     End Sub
 
     Private Sub TextBox7_TextChanged(sender As Object, e As EventArgs) Handles TextBox7.TextChanged
+        Dim cleaned As String = Regex.Replace(TextBox7.Text, "\s+", "")
+        If cleaned <> TextBox7.Text Then
+            Dim pos As Integer = Math.Min(TextBox7.SelectionStart, cleaned.Length)
+            TextBox7.Text = cleaned
+            TextBox7.SelectionStart = Math.Max(0, pos)
+        End If
 
+        If Not String.IsNullOrEmpty(TextBox8.Text) Then
+            confirmpass = (TextBox7.Text = TextBox8.Text)
+        End If
     End Sub
 
     Private Sub TextBox7_Validated(sender As Object, e As EventArgs) Handles TextBox7.Validated

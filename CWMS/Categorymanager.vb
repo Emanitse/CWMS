@@ -71,8 +71,16 @@ Public Class Categorymanager
         End If
     End Sub
 
+    Private Sub EnsureCategoryConnectionOpen()
+        If sqlconn Is Nothing Then
+            Connect()
+        ElseIf sqlconn.State = ConnectionState.Closed Then
+            sqlconn.Open()
+        End If
+    End Sub
+
     Private Sub Categorymanager_Load(sender As Object, e As EventArgs) Handles MyBase.Load
-        Connect()
+        EnsureCategoryConnectionOpen()
         AutoNumber()
         Addbutton()
         readcategory()
@@ -87,83 +95,92 @@ Public Class Categorymanager
         CenterWithinPanel1()
     End Sub
 
+    Private Sub ResetCategoryForm()
+        TextBox2.Clear()
+        ComboBox1.SelectedIndex = -1
+        ComboBox1.Text = String.Empty
+        AutoNumber()
+        Addbutton()
+        readcategory()
+    End Sub
+
     Sub readcategory()
+        EnsureCategoryConnectionOpen()
         DataGridView1.Rows.Clear()
-        str = "SELECT * FROM Category_tbl order by CAT ASC"
-        cmd = New SqlCommand(str, sqlconn)
-        dr = cmd.ExecuteReader
-        While dr.Read
-            DataGridView1.Rows.Add(dr("CAT"), dr("v_type"), dr("Category"), "Edit", "Delete")
-        End While
-        dr.Close()
-        cmd.Dispose()
+
+        Dim sql As String = "SELECT CAT, v_type, Category FROM Category_tbl ORDER BY CAT ASC"
+        Using cmdLocal As New SqlCommand(sql, sqlconn)
+            Using drLocal As SqlDataReader = cmdLocal.ExecuteReader()
+                While drLocal.Read()
+                    DataGridView1.Rows.Add(
+                        drLocal("CAT").ToString(),
+                        drLocal("v_type").ToString(),
+                        drLocal("Category").ToString(),
+                        "Edit",
+                        "Delete"
+                    )
+                End While
+            End Using
+        End Using
     End Sub
 
     Sub AutoNumber()
-        Dim number As String
-        str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx"
-        cmd = New SqlClient.SqlCommand(str, sqlconn)
-        With cmd
-            .Parameters.AddWithValue("@pfx", "CAT")
-            If IsDBNull(cmd.ExecuteScalar) Then
+        EnsureCategoryConnectionOpen()
+
+        Dim sql As String = "SELECT MAX(NewNumber) FROM Autonumber WHERE pfx = @pfx"
+        Using cmdLocal As New SqlCommand(sql, sqlconn)
+            cmdLocal.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "CAT"
+            Dim result As Object = cmdLocal.ExecuteScalar()
+
+            If result Is Nothing OrElse IsDBNull(result) OrElse String.IsNullOrWhiteSpace(result.ToString()) Then
                 CreateNewAutoNumber()
-                Dim number1 As String
-                str = "SELECT Max(NewNumber) FROM Autonumber where pfx = @pfx"
-                cmd = New SqlClient.SqlCommand(str, sqlconn)
-                With cmd
-                    .Parameters.AddWithValue("@pfx  ", "CAT")
-                    number1 = Convert.ToString(cmd.ExecuteScalar)
-                    TextBox1.Text = number1
-                End With
-                cmd.ExecuteNonQuery()
-                cmd.Dispose()
+                Using cmdNext As New SqlCommand(sql, sqlconn)
+                    cmdNext.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "CAT"
+                    Dim nextVal As Object = cmdNext.ExecuteScalar()
+                    TextBox1.Text = If(nextVal Is Nothing OrElse IsDBNull(nextVal), String.Empty, nextVal.ToString())
+                End Using
             Else
-                number = Convert.ToString(cmd.ExecuteScalar)
-                TextBox1.Text = number
+                TextBox1.Text = result.ToString()
             End If
-        End With
-        cmd.ExecuteNonQuery()
-        cmd.Dispose()
+        End Using
     End Sub
 
     Sub CreateNewAutoNumber()
         Try
-            Dim cmd As New SqlCommand
-            With cmd
-                .Connection = sqlconn
-                .CommandText = "SP_AutoNumber"
-                .CommandType = CommandType.StoredProcedure
-                .Parameters.AddWithValue("@pfx", "CAT")
-            End With
-            cmd.ExecuteScalar()
-            cmd.Dispose()
+            EnsureCategoryConnectionOpen()
+            Using cmdLocal As New SqlCommand("SP_AutoNumber", sqlconn)
+                cmdLocal.CommandType = CommandType.StoredProcedure
+                cmdLocal.Parameters.Add("@pfx", SqlDbType.VarChar, 20).Value = "CAT"
+                cmdLocal.ExecuteNonQuery()
+            End Using
         Catch ex As Exception
-            MsgBox(ex.Message)
+            MsgBox(ex.Message, MsgBoxStyle.Critical, "AutoNumber Error")
         End Try
     End Sub
 
     Sub Addbutton()
         Panel1.Controls.Clear()
 
-        Dim btnadd As New Button()
-        btnadd.Text = "Add Category"
-        btnadd.Name = "btn_addcategory"
-        btnadd.Size = New Size(151, 23)
-        btnadd.Location = New Point(184, 3)
-        btnadd.BackColor = Color.RoyalBlue
-        btnadd.ForeColor = Color.White
-        btnadd.FlatStyle = FlatStyle.Flat
+        Dim btnadd As New Button() With {
+            .Text = "Add Category",
+            .Name = "btn_addcategory",
+            .Size = New Size(151, 23),
+            .Location = New Point(184, 3),
+            .BackColor = Color.RoyalBlue,
+            .ForeColor = Color.White,
+            .FlatStyle = FlatStyle.Flat
+        }
 
-        Dim btncancel As New Button()
-        btncancel.Text = "Cancel"
-        btncancel.Name = "btn_cncl"
-        btncancel.Size = New Size(151, 23)
-        btncancel.Location = New Point(341, 3)
-        btncancel.BackColor = Color.Red
-        btncancel.ForeColor = Color.Black
-        btncancel.FlatStyle = FlatStyle.Flat
+        Dim btncancel As New Button() With {
+            .Text = "Cancel",
+            .Name = "btn_cncl",
+            .Size = New Size(151, 23),
+            .Location = New Point(341, 3),
+            .BackColor = Color.Red,
+            .ForeColor = Color.Black,
+            .FlatStyle = FlatStyle.Flat
+        }
 
-        ' Link the Save button to its click event
         AddHandler btnadd.Click, AddressOf savecategory_Click
         AddHandler btncancel.Click, AddressOf cancelcategory_Click
         Panel1.Controls.Add(btnadd)
@@ -171,81 +188,133 @@ Public Class Categorymanager
     End Sub
 
     Private Sub cancelcategory_Click(sender As Object, e As EventArgs)
+        TextBox2.Clear()
+        ComboBox1.SelectedIndex = -1
+        ComboBox1.Text = String.Empty
+        Addbutton()
+        Me.DialogResult = DialogResult.Cancel
         Me.Close()
     End Sub
 
     Private Sub savecategory_Click(sender As Object, e As EventArgs)
-        Dim existingcat As Boolean = False
-        Dim existingname As Boolean = False
-        str = "SELECT * FROM Category_tbl"
-        cmd = New SqlCommand(str, sqlconn)
-        dr = cmd.ExecuteReader
-        While dr.Read
-            If dr("CAT").ToString.Equals(TextBox1.Text) Then
-                existingcat = True
-            ElseIf dr("Category").ToString.Equals(TextBox2.Text) Then
-                existingname = True
-            End If
-        End While
-        dr.Close()
-        cmd.Dispose()
-        If existingcat = True Then
-            MsgBox("Category already exists!", vbExclamation, "Duplicate Category")
-        ElseIf existingname = True Then
-            MsgBox("Category name already exists!", vbExclamation, "Duplicate Category Name")
-        ElseIf TextBox2.Text = "" Then
-            MsgBox("Please fill up the category name", vbExclamation, "Category Name")
-            Exit Sub
+        Dim catId As String = TextBox1.Text.Trim()
+        Dim catName As String = TextBox2.Text.Trim()
+        Dim vehicleType As String = ComboBox1.Text.Trim()
+
+        If String.IsNullOrWhiteSpace(catId) Then
+            MsgBox("Category ID is missing.", MsgBoxStyle.Exclamation, "Missing ID")
+            Return
         End If
-        str = "INSERT INTO Category_tbl (CAT,Category,v_type) VALUES (@CAT,@Category,@v_type)"
-        cmd = New SqlCommand(str, sqlconn)
-        With cmd
-            .Parameters.AddWithValue("@CAT", TextBox1.Text)
-            .Parameters.AddWithValue("@Category", TextBox2.Text)
-            .Parameters.AddWithValue("@v_type", ComboBox1.Text)
-        End With
-        cmd.ExecuteNonQuery()
-        cmd.Dispose()
-        MsgBox("New Category has been added successfully!", vbInformation, "New Category")
+
+        If String.IsNullOrWhiteSpace(catName) Then
+            MsgBox("Please enter a category name.", MsgBoxStyle.Exclamation, "Category Name Required")
+            TextBox2.Focus()
+            Return
+        End If
+
+        If String.IsNullOrWhiteSpace(vehicleType) Then
+            MsgBox("Please select a vehicle type.", MsgBoxStyle.Exclamation, "Vehicle Type Required")
+            ComboBox1.Focus()
+            Return
+        End If
+
+        EnsureCategoryConnectionOpen()
+
+        Dim existingCat As Boolean = False
+        Dim existingName As Boolean = False
+
+        Dim checkSql As String = "SELECT CAT, Category, v_type FROM Category_tbl"
+        Using cmdCheck As New SqlCommand(checkSql, sqlconn)
+            Using drCheck As SqlDataReader = cmdCheck.ExecuteReader()
+                While drCheck.Read()
+                    If String.Equals(drCheck("CAT").ToString().Trim(), catId, StringComparison.OrdinalIgnoreCase) Then
+                        existingCat = True
+                    End If
+                    If String.Equals(drCheck("Category").ToString().Trim(), catName, StringComparison.OrdinalIgnoreCase) AndAlso
+                       String.Equals(drCheck("v_type").ToString().Trim(), vehicleType, StringComparison.OrdinalIgnoreCase) Then
+                        existingName = True
+                    End If
+                End While
+            End Using
+        End Using
+
+        If existingCat Then
+            MsgBox("Category ID already exists!", MsgBoxStyle.Exclamation, "Duplicate Category")
+            Return
+        End If
+
+        If existingName Then
+            MsgBox("This category already exists for the selected vehicle type!", MsgBoxStyle.Exclamation, "Duplicate Category Name")
+            Return
+        End If
+
+        Dim insertSql As String = "INSERT INTO Category_tbl (CAT, Category, v_type) VALUES (@CAT, @Category, @v_type)"
+        Using cmdInsert As New SqlCommand(insertSql, sqlconn)
+            cmdInsert.Parameters.Add("@CAT", SqlDbType.VarChar, 50).Value = catId
+            cmdInsert.Parameters.Add("@Category", SqlDbType.VarChar, 100).Value = catName
+            cmdInsert.Parameters.Add("@v_type", SqlDbType.VarChar, 50).Value = vehicleType
+            cmdInsert.ExecuteNonQuery()
+        End Using
+
         CreateNewAutoNumber()
-        AutoNumber()
-        readcategory()
-        TextBox2.Clear()
+        ResetCategoryForm()
+        MsgBox("New Category has been added successfully!", MsgBoxStyle.Information, "New Category")
     End Sub
 
     Private Sub DataGridView1_CellContentClick(sender As Object, e As DataGridViewCellEventArgs) Handles DataGridView1.CellContentClick
-        Dim i As Integer = DataGridView1.CurrentRow.Index
+        If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
 
-        If e.ColumnIndex = 2 Then
-            TextBox1.Text = DataGridView1.Item(0, i).Value
-            TextBox2.Text = DataGridView1.Item(1, i).Value
+        Dim row As DataGridViewRow = DataGridView1.Rows(e.RowIndex)
+        Dim catId As String = If(row.Cells(0).Value, String.Empty).ToString().Trim()
+        Dim vType As String = If(row.Cells(1).Value, String.Empty).ToString().Trim()
+        Dim catName As String = If(row.Cells(2).Value, String.Empty).ToString().Trim()
+
+        If e.ColumnIndex = 3 Then
+            ' Edit button column
+            TextBox1.Text = catId
+            ComboBox1.Text = vType
+            TextBox2.Text = catName
+            TextBox2.Focus()
             addupdatebtn()
+        ElseIf e.ColumnIndex = 4 Then
+            ' Delete button column
+            Dim confirm = MsgBox($"Are you sure you want to delete category '{catName}' ({catId})?", MsgBoxStyle.YesNo + MsgBoxStyle.Question, "Confirm Delete")
+            If confirm = MsgBoxResult.Yes Then
+                EnsureCategoryConnectionOpen()
+                Using cmdDel As New SqlCommand("DELETE FROM Category_tbl WHERE CAT = @CAT", sqlconn)
+                    cmdDel.Parameters.Add("@CAT", SqlDbType.VarChar, 50).Value = catId
+                    cmdDel.ExecuteNonQuery()
+                End Using
 
+                ResetCategoryForm()
+                MsgBox("Category deleted successfully.", MsgBoxStyle.Information, "Delete Category")
+            End If
         End If
     End Sub
 
     Sub addupdatebtn()
         Panel1.Controls.Clear()
 
-        Dim btnupdate As New Button()
-        btnupdate.Text = "Update Category"
-        btnupdate.Name = "btn_updtctgry"
-        btnupdate.Size = New Size(151, 23)
-        btnupdate.Location = New Point(184, 3)
-        btnupdate.BackColor = Color.DarkGreen
-        btnupdate.ForeColor = Color.White
-        btnupdate.FlatStyle = FlatStyle.Flat
+        Dim btnupdate As New Button() With {
+            .Text = "Update Category",
+            .Name = "btn_updtctgry",
+            .Size = New Size(151, 23),
+            .Location = New Point(184, 3),
+            .BackColor = Color.DarkGreen,
+            .ForeColor = Color.White,
+            .FlatStyle = FlatStyle.Flat
+        }
 
-        Dim btncancel As New Button()
-        btncancel.Text = "Cancel"
-        btncancel.Name = "btn_cncl"
-        btncancel.Size = New Size(151, 23)
-        btncancel.Location = New Point(341, 3)
-        btncancel.BackColor = Color.Red
-        btncancel.ForeColor = Color.Black
-        btncancel.FlatStyle = FlatStyle.Flat
+        Dim btncancel As New Button() With {
+            .Text = "Cancel",
+            .Name = "btn_cncl",
+            .Size = New Size(151, 23),
+            .Location = New Point(341, 3),
+            .BackColor = Color.Red,
+            .ForeColor = Color.Black,
+            .FlatStyle = FlatStyle.Flat
+        }
 
-        ' Link the Save button to its click event
         AddHandler btnupdate.Click, AddressOf updtctgry_Click
         AddHandler btncancel.Click, AddressOf cancelcategory_Click
         Panel1.Controls.Add(btnupdate)
@@ -253,61 +322,95 @@ Public Class Categorymanager
     End Sub
 
     Private Sub updtctgry_Click(sender As Object, e As EventArgs)
-        Dim existingname As Boolean = False
-        str = "SELECT * FROM Category_tbl"
-        cmd = New SqlCommand(str, sqlconn)
-        dr = cmd.ExecuteReader
-        While dr.Read
-            If dr("Category").ToString.Equals(TextBox2.Text) Then
-                existingname = True
-            End If
-        End While
-        dr.Close()
-        cmd.Dispose()
+        Dim catId As String = TextBox1.Text.Trim()
+        Dim catName As String = TextBox2.Text.Trim()
+        Dim vehicleType As String = ComboBox1.Text.Trim()
 
-        If TextBox2.Text = "" Then
-            MsgBox("Please fill up the category name", vbExclamation, "Category Name")
-        ElseIf existingname = True Then
-            MsgBox("Category name already exists!", vbExclamation, "Duplicate Category Name")
-        Else
-            str = "UPDATE Category_tbl SET Category=@Category WHERE CAT=@CAT"
-            cmd = New SqlCommand(str, sqlconn)
-            With cmd
-                .Parameters.AddWithValue("@CAT", TextBox1.Text)
-                .Parameters.AddWithValue("@Category", TextBox2.Text)
-                .Parameters.AddWithValue("@v_type", ComboBox1.Text)
-
-            End With
-            cmd.ExecuteNonQuery()
-            cmd.Dispose()
-            MsgBox("Category has been updated successfully!", vbInformation, "Update Category")
-            readcategory()
-            AutoNumber()
-            TextBox2.Clear()
-            Addbutton()
-
+        If String.IsNullOrWhiteSpace(catId) Then
+            MsgBox("No category selected to update.", MsgBoxStyle.Exclamation, "Missing Category")
+            Return
         End If
+
+        If String.IsNullOrWhiteSpace(catName) Then
+            MsgBox("Please enter a category name.", MsgBoxStyle.Exclamation, "Category Name Required")
+            TextBox2.Focus()
+            Return
+        End If
+
+        If String.IsNullOrWhiteSpace(vehicleType) Then
+            MsgBox("Please select a vehicle type.", MsgBoxStyle.Exclamation, "Vehicle Type Required")
+            ComboBox1.Focus()
+            Return
+        End If
+
+        EnsureCategoryConnectionOpen()
+
+        Dim duplicateOther As Boolean = False
+        Dim dupSql As String = "SELECT CAT, Category, v_type FROM Category_tbl WHERE CAT <> @CAT"
+        Using cmdDup As New SqlCommand(dupSql, sqlconn)
+            cmdDup.Parameters.Add("@CAT", SqlDbType.VarChar, 50).Value = catId
+            Using drDup As SqlDataReader = cmdDup.ExecuteReader()
+                While drDup.Read()
+                    If String.Equals(drDup("Category").ToString().Trim(), catName, StringComparison.OrdinalIgnoreCase) AndAlso
+                       String.Equals(drDup("v_type").ToString().Trim(), vehicleType, StringComparison.OrdinalIgnoreCase) Then
+                        duplicateOther = True
+                        Exit While
+                    End If
+                End While
+            End Using
+        End Using
+
+        If duplicateOther Then
+            MsgBox("Another category with this name and vehicle type already exists!", MsgBoxStyle.Exclamation, "Duplicate Category Name")
+            Return
+        End If
+
+        Dim updateSql As String = "UPDATE Category_tbl SET Category = @Category, v_type = @v_type WHERE CAT = @CAT"
+        Using cmdUpd As New SqlCommand(updateSql, sqlconn)
+            cmdUpd.Parameters.Add("@CAT", SqlDbType.VarChar, 50).Value = catId
+            cmdUpd.Parameters.Add("@Category", SqlDbType.VarChar, 100).Value = catName
+            cmdUpd.Parameters.Add("@v_type", SqlDbType.VarChar, 50).Value = vehicleType
+            cmdUpd.ExecuteNonQuery()
+        End Using
+
+        ResetCategoryForm()
+        MsgBox("Category has been updated successfully!", MsgBoxStyle.Information, "Update Category")
     End Sub
 
     Private Sub TextBox3_TextChanged(sender As Object, e As EventArgs) Handles TextBox3.TextChanged
-
+        If String.IsNullOrWhiteSpace(TextBox3.Text) Then
+            readcategory()
+        End If
     End Sub
 
     Private Sub TextBox3_KeyPress(sender As Object, e As KeyPressEventArgs) Handles TextBox3.KeyPress
         If e.KeyChar = Convert.ToChar(Keys.Enter) Then
-            If TextBox3.Text = "" Then
+            e.Handled = True
+            Dim filterText As String = TextBox3.Text.Trim()
+
+            If String.IsNullOrWhiteSpace(filterText) Then
                 readcategory()
-            Else
-                DataGridView1.Rows.Clear()
-                str = "SELECT * FROM Category_tbl WHERE Category LIKE '%" & TextBox3.Text.Trim & "%'"
-                cmd = New SqlCommand(str, sqlconn)
-                dr = cmd.ExecuteReader
-                While dr.Read
-                    DataGridView1.Rows.Add(dr("CAT"), dr("Category"), "Edit", "Delete")
-                End While
-                dr.Close()
-                cmd.Dispose()
+                Return
             End If
+
+            EnsureCategoryConnectionOpen()
+            DataGridView1.Rows.Clear()
+
+            Dim searchSql As String = "SELECT CAT, v_type, Category FROM Category_tbl WHERE Category LIKE @Search OR CAT LIKE @Search ORDER BY CAT ASC"
+            Using cmdSearch As New SqlCommand(searchSql, sqlconn)
+                cmdSearch.Parameters.Add("@Search", SqlDbType.VarChar, 120).Value = "%" & filterText & "%"
+                Using drSearch As SqlDataReader = cmdSearch.ExecuteReader()
+                    While drSearch.Read()
+                        DataGridView1.Rows.Add(
+                            drSearch("CAT").ToString(),
+                            drSearch("v_type").ToString(),
+                            drSearch("Category").ToString(),
+                            "Edit",
+                            "Delete"
+                        )
+                    End While
+                End Using
+            End Using
         End If
     End Sub
 End Class

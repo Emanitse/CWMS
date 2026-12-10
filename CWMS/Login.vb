@@ -12,29 +12,38 @@ Public Class Login
         txtpassword.Text = ""
     End Sub
 
-
-
     Sub Auth()
-        If Userlevel = "Cashier" Then
-            With Dashboard
-                .Button7.Enabled = False
-                .Button3.Enabled = False
-                .Button2.Enabled = False
-                .Button5.Enabled = False
-                .Button10.Enabled = False
+        Dim currentLevel As String = If(Userlevel, "").Trim()
+        Userlevel = currentLevel
 
-            End With
-            With CommissionSumRep
-                .Button2.Visible = False
-                .Button3.Visible = False
-            End With
-        End If
+        Dim isCashier As Boolean = String.Equals(currentLevel, "Cashier", StringComparison.OrdinalIgnoreCase)
 
+        With Dashboard
+            ' Staff Logs (Button3) is unlocked for Cashier
+            .Button3.Visible = True
+            .Button3.Enabled = True
 
+            ' Buttons restricted for Cashier are hidden instead of disabled
+            .Button2.Visible = Not isCashier
+            .Button2.Enabled = Not isCashier
 
+            .Button5.Visible = Not isCashier
+            .Button5.Enabled = Not isCashier
+
+            .Button7.Visible = Not isCashier
+            .Button7.Enabled = Not isCashier
+
+            .Button10.Visible = Not isCashier
+            .Button10.Enabled = Not isCashier
+
+            .AdjustSidebarButtonPositions()
+        End With
+
+        With CommissionSumRep
+            .Button2.Visible = Not isCashier
+            .Button3.Visible = Not isCashier
+        End With
     End Sub
-
-
 
     'Username and Password 
     Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
@@ -60,17 +69,28 @@ Public Class Login
             Exit Sub
         End If
 
+        If sqlconn Is Nothing OrElse String.IsNullOrWhiteSpace(sqlconn.ConnectionString) Then
+            Connect()
+        End If
+        If sqlconn.State = ConnectionState.Closed Then
+            sqlconn.Open()
+        End If
+
+        Dim hashedInput As String = HashPassword(txtpassword.Text)
+
         str = "Select * from Users"
         cmd = New SqlClient.SqlCommand(str, sqlconn)
         dr = cmd.ExecuteReader
 
         While dr.Read
-            If dr("Username").ToString.Equals(txtUsername.Text) And dr("Password").ToString.Equals(HashPassword(txtpassword.Text)) Then
+            Dim dbUser As String = If(dr("Username"), "").ToString().Trim()
+            Dim dbPass As String = If(dr("Password"), "").ToString()
+            If dbUser.Equals(username, StringComparison.Ordinal) AndAlso dbPass.Equals(hashedInput, StringComparison.Ordinal) Then
                 resultat = 1
                 UserID = dr("UserID")
-                Fname = dr("Lname") + " "
-                Userlevel = dr("Userlevel")
-
+                Fname = If(dr("Lname"), "").ToString().Trim() + " "
+                Userlevel = If(dr("Userlevel"), "").ToString().Trim()
+                Exit While
             End If
         End While
 
@@ -78,15 +98,20 @@ Public Class Login
         cmd.Dispose()
 
         If resultat = 1 Then
+            trynumber = 0
             MsgBox("Welcome " + Fname + "you are now logged in", MsgBoxStyle.Information, "Login Success")
-            Auth()
 
             With Dashboard
                 .Label1.Text = Fname
                 .Label2.Text = Userlevel
+            End With
+
+            Auth()
+
+            With Dashboard
                 .Show()
             End With
-            Me.Hide() '
+            Me.Hide()
         Else
             MsgBox("Wrong username and password", MsgBoxStyle.Critical, "Invalid Credentials")
             trynumber += 1
@@ -102,8 +127,6 @@ Public Class Login
 
     End Sub
 
-
-
     'Check Box
     Private Sub CheckBox1_CheckedChanged(sender As Object, e As EventArgs) Handles CheckBox1.CheckedChanged
 
@@ -114,7 +137,6 @@ Public Class Login
         End If
 
     End Sub
-
 
     'Timer for system locked
     Private Sub Timer1_Tick(sender As Object, e As EventArgs) Handles Timer1.Tick
@@ -128,8 +150,6 @@ Public Class Login
             Timer.Text = Val(Timer.Text) - 1
         End If
     End Sub
-
-
 
     'Login Load
     Private Sub Login_Load(sender As Object, e As EventArgs) Handles MyBase.Load

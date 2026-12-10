@@ -30,7 +30,6 @@ Partial Class AddUser
         Me.Label3 = New System.Windows.Forms.Label()
         Me.TextBox4 = New System.Windows.Forms.TextBox()
         Me.Label4 = New System.Windows.Forms.Label()
-        Me.TextBox5 = New System.Windows.Forms.TextBox()
         Me.Label5 = New System.Windows.Forms.Label()
         Me.Panel1 = New System.Windows.Forms.Panel()
         Me.TextBox6 = New System.Windows.Forms.TextBox()
@@ -48,6 +47,7 @@ Partial Class AddUser
         Me.PictureBox1 = New System.Windows.Forms.PictureBox()
         Me.Button2 = New System.Windows.Forms.Button()
         Me.Button1 = New System.Windows.Forms.Button()
+        Me.ComboBox5 = New System.Windows.Forms.ComboBox()
         CType(Me.PictureBox1, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.SuspendLayout()
         '
@@ -116,13 +116,6 @@ Partial Class AddUser
         Me.Label4.TabIndex = 7
         Me.Label4.Text = "Last Name"
         '
-        'TextBox5
-        '
-        Me.TextBox5.Location = New System.Drawing.Point(234, 112)
-        Me.TextBox5.Name = "TextBox5"
-        Me.TextBox5.Size = New System.Drawing.Size(79, 20)
-        Me.TextBox5.TabIndex = 8
-        '
         'Label5
         '
         Me.Label5.AutoSize = True
@@ -163,6 +156,7 @@ Partial Class AddUser
         Me.TextBox7.PasswordChar = Global.Microsoft.VisualBasic.ChrW(9679)
         Me.TextBox7.Size = New System.Drawing.Size(206, 20)
         Me.TextBox7.TabIndex = 13
+        Me.TextBox7.TabStop = False
         '
         'Label7
         '
@@ -180,6 +174,7 @@ Partial Class AddUser
         Me.TextBox8.PasswordChar = Global.Microsoft.VisualBasic.ChrW(9679)
         Me.TextBox8.Size = New System.Drawing.Size(206, 20)
         Me.TextBox8.TabIndex = 15
+        Me.TextBox8.TabStop = False
         '
         'Label8
         '
@@ -258,6 +253,7 @@ Partial Class AddUser
         Me.Button2.Name = "Button2"
         Me.Button2.Size = New System.Drawing.Size(24, 17)
         Me.Button2.TabIndex = 18
+        Me.Button2.TabStop = False
         Me.Button2.UseVisualStyleBackColor = False
         '
         'Button1
@@ -271,13 +267,23 @@ Partial Class AddUser
         Me.Button1.Name = "Button1"
         Me.Button1.Size = New System.Drawing.Size(24, 17)
         Me.Button1.TabIndex = 17
+        Me.Button1.TabStop = False
         Me.Button1.UseVisualStyleBackColor = False
+        '
+        'ComboBox5
+        '
+        Me.ComboBox5.FormattingEnabled = True
+        Me.ComboBox5.Location = New System.Drawing.Point(235, 110)
+        Me.ComboBox5.Name = "ComboBox5"
+        Me.ComboBox5.Size = New System.Drawing.Size(121, 21)
+        Me.ComboBox5.TabIndex = 24
         '
         'AddUser
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
         Me.ClientSize = New System.Drawing.Size(476, 620)
+        Me.Controls.Add(Me.ComboBox5)
         Me.Controls.Add(Me.Panel3)
         Me.Controls.Add(Me.Label10)
         Me.Controls.Add(Me.PictureBox1)
@@ -294,7 +300,6 @@ Partial Class AddUser
         Me.Controls.Add(Me.TextBox6)
         Me.Controls.Add(Me.Panel1)
         Me.Controls.Add(Me.Label5)
-        Me.Controls.Add(Me.TextBox5)
         Me.Controls.Add(Me.Label4)
         Me.Controls.Add(Me.TextBox4)
         Me.Controls.Add(Me.Label3)
@@ -320,7 +325,6 @@ Partial Class AddUser
     Friend WithEvents Label3 As Label
     Friend WithEvents TextBox4 As TextBox
     Friend WithEvents Label4 As Label
-    Friend WithEvents TextBox5 As TextBox
     Friend WithEvents Label5 As Label
     Friend WithEvents Panel1 As Panel
     Friend WithEvents TextBox6 As TextBox
@@ -338,4 +342,5 @@ Partial Class AddUser
     Friend WithEvents Label10 As Label
     Friend WithEvents Panel3 As Panel
     Friend WithEvents OpenFileDialog1 As OpenFileDialog
+    Friend WithEvents ComboBox5 As ComboBox
 End Class

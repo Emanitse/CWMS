@@ -233,7 +233,7 @@ Public Class Customer_add
                     .BorderStyle = BorderStyle.FixedSingle
                 }
                 pnlPlateOption.Controls.Add(New Label() With {
-                    .Text = "Plate Number     •  Format: AAA111 (3 letters + 3 numbers, 6 chars)",
+                    .Text = "Plate Number     •  Format: AAA111",
                     .Font = New Font("Segoe UI", 8.75F),
                     .ForeColor = Color.FromArgb(51, 65, 85),
                     .Location = New Point(10, 10),
@@ -247,7 +247,7 @@ Public Class Customer_add
                     .BorderStyle = BorderStyle.FixedSingle
                 }
                 pnlMvOption.Controls.Add(New Label() With {
-                    .Text = "MV File Number  •  Format: 0000-0000000 (11 digits)",
+                    .Text = "MV File Number  •  Format: 0000-0000000",
                     .Font = New Font("Segoe UI", 8.75F),
                     .ForeColor = Color.FromArgb(51, 65, 85),
                     .Location = New Point(10, 10),
@@ -298,7 +298,7 @@ Public Class Customer_add
                     .BorderStyle = BorderStyle.FixedSingle
                 }
                 pnlFourWheelOption.Controls.Add(New Label() With {
-                    .Text = "Plate Number      •  Format: AAA1111 (3 letters + 4 numbers, 7 chars)",
+                    .Text = "Plate Number      •  Format: AAA1111",
                     .Font = New Font("Segoe UI", 8.75F),
                     .ForeColor = Color.FromArgb(51, 65, 85),
                     .Location = New Point(10, 9),
@@ -312,7 +312,7 @@ Public Class Customer_add
                     .BorderStyle = BorderStyle.FixedSingle
                 }
                 pnlMvOption.Controls.Add(New Label() With {
-                    .Text = "MV File Number  •  Format: 0000-0000000 (11 digits)",
+                    .Text = "MV File Number  •  Format: 0000-0000000",
                     .Font = New Font("Segoe UI", 8.75F),
                     .ForeColor = Color.FromArgb(51, 65, 85),
                     .Location = New Point(10, 9),
@@ -326,7 +326,7 @@ Public Class Customer_add
                     .BorderStyle = BorderStyle.FixedSingle
                 }
                 pnlTempOption.Controls.Add(New Label() With {
-                    .Text = "Temporary Plate •  Format: AA1111 (2 letters + 4 numbers, 6 chars)",
+                    .Text = "Temporary Plate / Conduction Sticker  •  Format: AA1111",
                     .Font = New Font("Segoe UI", 8.75F),
                     .ForeColor = Color.FromArgb(51, 65, 85),
                     .Location = New Point(10, 9),
@@ -366,7 +366,7 @@ Public Class Customer_add
                                             End Sub
 
                 Dim btnTempPlate As New Button() With {
-                    .Text = "Temporary Plate",
+                    .Text = "Temporary Plate / Conduction Sticker",
                     .Font = New Font("Segoe UI", 8.75F, FontStyle.Bold),
                     .BackColor = Color.FromArgb(180, 83, 9),
                     .ForeColor = Color.White,
