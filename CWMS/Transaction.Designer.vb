@@ -291,7 +291,7 @@ Partial Class Transaction
         Me.Button3.Name = "Button3"
         Me.Button3.Size = New System.Drawing.Size(247, 37)
         Me.Button3.TabIndex = 13
-        Me.Button3.Text = "Place Transaction"
+        Me.Button3.Text = "Process Service"
         Me.Button3.UseVisualStyleBackColor = True
         '
         'Label15

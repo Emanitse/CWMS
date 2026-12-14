@@ -33,6 +33,12 @@ Partial Class GenComReport
         Me.Label1 = New System.Windows.Forms.Label()
         Me.Label2 = New System.Windows.Forms.Label()
         Me.Button1 = New System.Windows.Forms.Button()
+        Me.txtWaterBill = New System.Windows.Forms.TextBox()
+        Me.txtElectricityBill = New System.Windows.Forms.TextBox()
+        Me.txtCleaningMaterials = New System.Windows.Forms.TextBox()
+        Me.Label3 = New System.Windows.Forms.Label()
+        Me.Label4 = New System.Windows.Forms.Label()
+        Me.Label5 = New System.Windows.Forms.Label()
         CType(Me.Transaction_tblBindingSource, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.DataSet1, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.SuspendLayout()
@@ -106,11 +112,68 @@ Partial Class GenComReport
         Me.Button1.Text = "Generate Report"
         Me.Button1.UseVisualStyleBackColor = True
         '
+        'txtWaterBill
+        '
+        Me.txtWaterBill.Location = New System.Drawing.Point(299, 26)
+        Me.txtWaterBill.Name = "txtWaterBill"
+        Me.txtWaterBill.Size = New System.Drawing.Size(103, 20)
+        Me.txtWaterBill.TabIndex = 6
+        Me.txtWaterBill.Text = "0"
+        '
+        'txtElectricityBill
+        '
+        Me.txtElectricityBill.Location = New System.Drawing.Point(408, 26)
+        Me.txtElectricityBill.Name = "txtElectricityBill"
+        Me.txtElectricityBill.Size = New System.Drawing.Size(103, 20)
+        Me.txtElectricityBill.TabIndex = 7
+        Me.txtElectricityBill.Text = "0"
+        '
+        'txtCleaningMaterials
+        '
+        Me.txtCleaningMaterials.Location = New System.Drawing.Point(517, 26)
+        Me.txtCleaningMaterials.Name = "txtCleaningMaterials"
+        Me.txtCleaningMaterials.Size = New System.Drawing.Size(103, 20)
+        Me.txtCleaningMaterials.TabIndex = 8
+        Me.txtCleaningMaterials.Text = "0"
+        '
+        'Label3
+        '
+        Me.Label3.AutoSize = True
+        Me.Label3.Location = New System.Drawing.Point(296, 10)
+        Me.Label3.Name = "Label3"
+        Me.Label3.Size = New System.Drawing.Size(52, 13)
+        Me.Label3.TabIndex = 9
+        Me.Label3.Text = "Water Bill"
+        '
+        'Label4
+        '
+        Me.Label4.AutoSize = True
+        Me.Label4.Location = New System.Drawing.Point(405, 10)
+        Me.Label4.Name = "Label4"
+        Me.Label4.Size = New System.Drawing.Size(68, 13)
+        Me.Label4.TabIndex = 10
+        Me.Label4.Text = "Electricity Bill"
+        '
+        'Label5
+        '
+        Me.Label5.AutoSize = True
+        Me.Label5.Location = New System.Drawing.Point(514, 10)
+        Me.Label5.Name = "Label5"
+        Me.Label5.Size = New System.Drawing.Size(93, 13)
+        Me.Label5.TabIndex = 11
+        Me.Label5.Text = "Cleaning Materials"
+        '
         'GenComReport
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
         Me.ClientSize = New System.Drawing.Size(895, 693)
+        Me.Controls.Add(Me.Label5)
+        Me.Controls.Add(Me.Label4)
+        Me.Controls.Add(Me.Label3)
+        Me.Controls.Add(Me.txtCleaningMaterials)
+        Me.Controls.Add(Me.txtElectricityBill)
+        Me.Controls.Add(Me.txtWaterBill)
         Me.Controls.Add(Me.Button1)
         Me.Controls.Add(Me.Label2)
         Me.Controls.Add(Me.Label1)
@@ -124,7 +187,7 @@ Partial Class GenComReport
         Me.Name = "GenComReport"
         Me.ShowIcon = False
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen
-        Me.Text = "Generate Commission Report"
+        Me.Text = "Generate Transaction Report"
         CType(Me.Transaction_tblBindingSource, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.DataSet1, System.ComponentModel.ISupportInitialize).EndInit()
         Me.ResumeLayout(False)
@@ -140,7 +203,10 @@ Partial Class GenComReport
     Friend WithEvents Label1 As Label
     Friend WithEvents Label2 As Label
     Friend WithEvents Button1 As Button
-
-
-
+    Friend WithEvents txtWaterBill As TextBox
+    Friend WithEvents txtElectricityBill As TextBox
+    Friend WithEvents txtCleaningMaterials As TextBox
+    Friend WithEvents Label3 As Label
+    Friend WithEvents Label4 As Label
+    Friend WithEvents Label5 As Label
 End Class

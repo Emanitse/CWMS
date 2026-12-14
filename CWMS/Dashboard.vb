@@ -23,7 +23,6 @@ Public Class Dashboard
     Private staffAvailablePopupTimer As Timer
     Private isStaffAssignPopupShowing As Boolean = False
     Private dismissedAssignUntil As New Dictionary(Of String, DateTime)(StringComparer.OrdinalIgnoreCase)
-    Private receiptEligibleTransactions As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
     Private knownQueueTransactions As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
     Private knownWaitingTransactions As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
     Private hasLoadedSlotsOnce As Boolean = False
@@ -120,11 +119,6 @@ Public Class Dashboard
             Return
         End If
 
-        ' Keep Scan QR (Button8) untouched:
-        ' - Staff Logs (Button3) -> Button7 slot position
-        ' - Customer Management (Button4) -> Button3 slot position
-        ' - Log out (Button6) -> Button2 slot position
-        ' - Generate Commission Report (Button5) -> placed directly above Log out (Button6)
         ApplyButtonSlot(Button3, "Button7")
         ApplyButtonSlot(Button4, "Button3")
         ApplyButtonSlot(Button5, "Button4")
@@ -144,7 +138,6 @@ Public Class Dashboard
             Dim targetTop As Integer = Button6.Top - targetHeight - gap
 
             Button5.Left = Button6.Left
-
             Button5.Width = Button6.Width
             Button5.Height = targetHeight
             Button5.Visible = True
@@ -377,14 +370,8 @@ Public Class Dashboard
                     NetAmount DECIMAL(18,2) NOT NULL,
                     UserStamp VARCHAR(100) NULL,
                     ServicesJson NVARCHAR(MAX) NOT NULL,
-                    ShowReceiptOnSlot BIT NOT NULL DEFAULT 1,
                     CreatedAt DATETIME NOT NULL DEFAULT GETDATE()
                 );
-            END
-            ELSE IF COL_LENGTH('dbo.Staged_Queue_Transactions', 'ShowReceiptOnSlot') IS NULL
-            BEGIN
-                ALTER TABLE dbo.Staged_Queue_Transactions
-                ADD ShowReceiptOnSlot BIT NOT NULL DEFAULT 1;
             END;"
         Using cmd As New SqlCommand(sql, sqlconn)
             cmd.ExecuteNonQuery()
@@ -1236,43 +1223,6 @@ Public Class Dashboard
         ShowAvailableStaffAssignmentPopup(entry, availStaff, allowAutoSnooze:=False)
     End Sub
 
-    Private Sub SlotShowReceiptButton_Click(sender As Object, e As EventArgs)
-        Dim btn As System.Windows.Forms.Button = DirectCast(sender, System.Windows.Forms.Button)
-        Dim targetTrNumber As String = If(btn.AccessibleDescription, "").Trim()
-        If String.IsNullOrWhiteSpace(targetTrNumber) Then Return
-
-        If Not receiptEligibleTransactions.Contains(targetTrNumber) Then Return
-
-        Try
-            EnsureConnectionOpen()
-            EnsureStagedQueueTableExists()
-
-            Using hasStagedCmd As New SqlCommand("SELECT COUNT(*) FROM Staged_Queue_Transactions WHERE TRNumber = @TRNumber;", sqlconn)
-                hasStagedCmd.Parameters.AddWithValue("@TRNumber", targetTrNumber)
-                If Convert.ToInt32(hasStagedCmd.ExecuteScalar()) > 0 Then
-                    Using spStaffCmd As New SqlCommand("SELECT TOP 1 ISNULL(CAST(Staffid AS VARCHAR(50)), '') FROM Service_progress WHERE TRNumber = @TRNumber AND Status IN ('On Progress', 'On going', 'Waiting');", sqlconn)
-                        spStaffCmd.Parameters.AddWithValue("@TRNumber", targetTrNumber)
-                        Dim staffObj = spStaffCmd.ExecuteScalar()
-                        Dim assignedStaff As String = If(staffObj IsNot Nothing AndAlso Not IsDBNull(staffObj), staffObj.ToString().Trim(), "")
-                        If Not String.IsNullOrWhiteSpace(assignedStaff) AndAlso
-                           Not String.Equals(assignedStaff, "QUEUE", StringComparison.OrdinalIgnoreCase) Then
-                            CommitStagedTransactionToMainTables(targetTrNumber, assignedStaff)
-                        End If
-                    End Using
-                End If
-            End Using
-
-            isModalDialogOpen = True
-            Try
-                TransactionReceipt.ShowReceiptForTransaction(targetTrNumber, Me)
-            Finally
-                isModalDialogOpen = False
-            End Try
-        Catch ex As Exception
-            MessageBox.Show("Unable to show receipt: " & ex.Message, "Receipt Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
-        End Try
-    End Sub
-
     Private Sub SlotCancelWaitingButton_Click(sender As Object, e As EventArgs)
         Dim btn As System.Windows.Forms.Button = DirectCast(sender, System.Windows.Forms.Button)
         Dim targetSlotName As String = If(btn.AccessibleDescription, "").Trim()
@@ -1358,7 +1308,6 @@ Public Class Dashboard
 
         For Each tr In trNumbers
             dismissedAssignUntil.Remove(tr)
-            receiptEligibleTransactions.Remove(tr)
             knownQueueTransactions.Remove(tr)
             knownWaitingTransactions.Remove(tr)
 
@@ -1390,13 +1339,28 @@ Public Class Dashboard
     End Sub
 
     Private Sub CommitStagedTransactionToMainTables(ByVal trNumber As String, ByVal staffId As String)
-        If String.IsNullOrWhiteSpace(trNumber) OrElse String.IsNullOrWhiteSpace(staffId) OrElse
-           String.Equals(staffId.Trim(), "QUEUE", StringComparison.OrdinalIgnoreCase) Then
-            Return
-        End If
+        If String.IsNullOrWhiteSpace(trNumber) Then Return
 
         EnsureConnectionOpen()
         EnsureStagedQueueTableExists()
+
+        Dim resolvedStaffId As String = If(staffId, "").Trim()
+        If String.IsNullOrWhiteSpace(resolvedStaffId) OrElse
+           String.Equals(resolvedStaffId, "QUEUE", StringComparison.OrdinalIgnoreCase) Then
+            Dim findStaffSql As String = "
+                SELECT TOP 1 ISNULL(CAST(Staffid AS VARCHAR(50)), '')
+                FROM Service_progress
+                WHERE TRNumber = @TRNumber
+                  AND Staffid IS NOT NULL
+                  AND LTRIM(RTRIM(CAST(Staffid AS VARCHAR(50)))) NOT IN ('', 'QUEUE');"
+            Using cmdFindStaff As New SqlCommand(findStaffSql, sqlconn)
+                cmdFindStaff.Parameters.AddWithValue("@TRNumber", trNumber)
+                Dim sObj = cmdFindStaff.ExecuteScalar()
+                If sObj IsNot Nothing AndAlso Not IsDBNull(sObj) Then
+                    resolvedStaffId = sObj.ToString().Trim()
+                End If
+            End Using
+        End If
 
         Dim cid As String = ""
         Dim totalService As Integer = 0
@@ -1406,7 +1370,6 @@ Public Class Dashboard
         Dim netAmount As Decimal = 0D
         Dim userStamp As String = ""
         Dim servicesRaw As String = ""
-        Dim showReceiptOnSlot As Boolean = True
         Dim foundStaged As Boolean = False
 
         Dim loadStageSql As String = "
@@ -1418,8 +1381,7 @@ Public Class Dashboard
                 ChangeAmount,
                 NetAmount,
                 ISNULL(UserStamp, '') AS UserStamp,
-                ISNULL(ServicesJson, '') AS ServicesJson,
-                ISNULL(ShowReceiptOnSlot, 1) AS ShowReceiptOnSlot
+                ISNULL(ServicesJson, '') AS ServicesJson
             FROM Staged_Queue_Transactions
             WHERE TRNumber = @TRNumber;"
 
@@ -1436,15 +1398,35 @@ Public Class Dashboard
                     netAmount = Convert.ToDecimal(reader("NetAmount"))
                     userStamp = reader("UserStamp").ToString()
                     servicesRaw = reader("ServicesJson").ToString()
-                    showReceiptOnSlot = Convert.ToBoolean(reader("ShowReceiptOnSlot"))
                 End If
             End Using
         End Using
 
         If Not foundStaged Then Return
 
-        If showReceiptOnSlot Then
-            receiptEligibleTransactions.Add(trNumber.Trim())
+        Dim staffIdsForCommission As New List(Of String)()
+        Dim staffListSql As String = "
+            SELECT DISTINCT LTRIM(RTRIM(CAST(Staffid AS VARCHAR(50)))) AS Sid
+            FROM Service_progress
+            WHERE TRNumber = @TRNumber
+              AND Staffid IS NOT NULL
+              AND LTRIM(RTRIM(CAST(Staffid AS VARCHAR(50)))) NOT IN ('', 'QUEUE');"
+        Using cmdStaffList As New SqlCommand(staffListSql, sqlconn)
+            cmdStaffList.Parameters.AddWithValue("@TRNumber", trNumber)
+            Using rdrStaff As SqlDataReader = cmdStaffList.ExecuteReader()
+                While rdrStaff.Read()
+                    Dim sVal As String = rdrStaff("Sid").ToString().Trim()
+                    If Not String.IsNullOrWhiteSpace(sVal) Then
+                        staffIdsForCommission.Add(sVal)
+                    End If
+                End While
+            End Using
+        End Using
+
+        If staffIdsForCommission.Count = 0 AndAlso
+           Not String.IsNullOrWhiteSpace(resolvedStaffId) AndAlso
+           Not String.Equals(resolvedStaffId, "QUEUE", StringComparison.OrdinalIgnoreCase) Then
+            staffIdsForCommission.Add(resolvedStaffId)
         End If
 
         Dim insertTrSql As String = "
@@ -1458,22 +1440,20 @@ Public Class Dashboard
             ELSE
             BEGIN
                 UPDATE Transaction_tbl
-                SET StaffId = @StaffId
-                WHERE TransactionNumber = @TransactionNumber
-                  AND (StaffId = 'QUEUE' OR StaffId IS NULL OR StaffId = '');
-            END;
-
-            IF NOT EXISTS (SELECT 1 FROM Commission_tbl WHERE TransactionNumber = @TransactionNumber AND Staffid = @StaffId)
-            BEGIN
-                INSERT INTO Commission_tbl (TransactionNumber, ServiceDate, Staffid, commission, status)
-                VALUES (@TransactionNumber, CAST(GETDATE() AS date), @StaffId,
-                        CAST(@TotalAmount * 0.30 AS decimal(18,2)), 'Pending');
+                SET StaffId = CASE WHEN @StaffId <> '' AND @StaffId <> 'QUEUE' THEN @StaffId ELSE StaffId END,
+                    TotalService = @TotalService,
+                    TotalAmount = @TotalAmount,
+                    AmountReceived = @AmountReceived,
+                    Change = @Change,
+                    NetAmount = @NetAmount,
+                    UserStamp = @UserStamp
+                WHERE TransactionNumber = @TransactionNumber;
             END;"
 
         Using cmdTr As New SqlCommand(insertTrSql, sqlconn)
             cmdTr.Parameters.AddWithValue("@TransactionNumber", trNumber)
             cmdTr.Parameters.AddWithValue("@CID", cid)
-            cmdTr.Parameters.AddWithValue("@StaffId", staffId)
+            cmdTr.Parameters.AddWithValue("@StaffId", resolvedStaffId)
             cmdTr.Parameters.AddWithValue("@TotalService", totalService)
             cmdTr.Parameters.AddWithValue("@TotalAmount", totalAmount)
             cmdTr.Parameters.AddWithValue("@AmountReceived", amountReceived)
@@ -1482,6 +1462,22 @@ Public Class Dashboard
             cmdTr.Parameters.AddWithValue("@UserStamp", userStamp)
             cmdTr.ExecuteNonQuery()
         End Using
+
+        For Each sId In staffIdsForCommission
+            Dim commSql As String = "
+                IF NOT EXISTS (SELECT 1 FROM Commission_tbl WHERE TransactionNumber = @TransactionNumber AND Staffid = @Staffid)
+                BEGIN
+                    INSERT INTO Commission_tbl (TransactionNumber, ServiceDate, Staffid, commission, status)
+                    VALUES (@TransactionNumber, CAST(GETDATE() AS date), @Staffid,
+                            CAST(@TotalAmount * 0.30 AS decimal(18,2)), 'Pending');
+                END;"
+            Using cmdComm As New SqlCommand(commSql, sqlconn)
+                cmdComm.Parameters.AddWithValue("@TransactionNumber", trNumber)
+                cmdComm.Parameters.AddWithValue("@Staffid", sId)
+                cmdComm.Parameters.AddWithValue("@TotalAmount", totalAmount)
+                cmdComm.ExecuteNonQuery()
+            End Using
+        Next
 
         If Not String.IsNullOrWhiteSpace(servicesRaw) Then
             Dim delRecSql As String = "DELETE FROM Transaction_receipt WHERE TransactionNumber = @TransactionNumber;"
@@ -1520,7 +1516,6 @@ Public Class Dashboard
         EnsureConnectionOpen()
 
         If Not String.IsNullOrWhiteSpace(entry.TRNumber) Then
-            receiptEligibleTransactions.Add(entry.TRNumber.Trim())
             knownWaitingTransactions.Remove(entry.TRNumber.Trim())
         End If
 
@@ -1538,18 +1533,12 @@ Public Class Dashboard
             cmd.Parameters.AddWithValue("@StaffId", staffId)
             cmd.ExecuteNonQuery()
         End Using
-
-        CommitStagedTransactionToMainTables(entry.TRNumber, staffId)
     End Sub
 
     Private Sub AssignStaffToQueuedEntryOnly(ByVal entry As QueueEntryInfo, ByVal staffId As String)
         EnsureConnectionOpen()
 
-        If Not String.IsNullOrWhiteSpace(entry.TRNumber) Then
-            receiptEligibleTransactions.Add(entry.TRNumber.Trim())
-        End If
-
-        ' Stays in Queue: keep out of Transaction_tbl until moved into a slot to start service
+        ' Stays in Queue: stays staged until service completes
         Dim sql As String = "
             UPDATE Service_progress
             SET Staffid = @StaffId
@@ -1628,6 +1617,12 @@ Public Class Dashboard
         loadslots()
         AdjustSidebarButtonPositions()
         InitializeStaffAvailableWatcher()
+
+        If Timer1 IsNot Nothing Then
+            Timer1.Interval = 1000
+            Timer1.Enabled = True
+            Timer1.Start()
+        End If
     End Sub
 
     Private Sub Timer1_Tick(sender As Object, e As EventArgs) Handles Timer1.Tick
@@ -1637,10 +1632,6 @@ Public Class Dashboard
 
         If todayNow > currentBusinessDate Then
             currentBusinessDate = todayNow
-            dismissedAssignUntil.Clear()
-            receiptEligibleTransactions.Clear()
-            knownQueueTransactions.Clear()
-            knownWaitingTransactions.Clear()
             ResetSlotsForNewDay(onlyPreviousDays:=False)
             loadslots()
             AdjustSidebarButtonPositions()
@@ -1659,12 +1650,70 @@ Public Class Dashboard
         Time.Text = Date.Now.ToString("HH:mm:ss")
     End Sub
 
+    Private Sub EnsureDailyResetTableExists()
+        EnsureConnectionOpen()
+        Dim sql As String = "
+            IF OBJECT_ID('dbo.Daily_System_Reset', 'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.Daily_System_Reset (
+                    ResetKey VARCHAR(50) NOT NULL PRIMARY KEY,
+                    LastResetDate DATE NOT NULL,
+                    UpdatedAt DATETIME NOT NULL DEFAULT GETDATE()
+                );
+            END;"
+        Using cmd As New SqlCommand(sql, sqlconn)
+            cmd.ExecuteNonQuery()
+        End Using
+    End Sub
+
+    Private Function ShouldRunFullDailyResetToday() As Boolean
+        EnsureConnectionOpen()
+        EnsureDailyResetTableExists()
+
+        Dim sql As String = "
+            SELECT TOP 1 LastResetDate
+            FROM dbo.Daily_System_Reset
+            WHERE ResetKey = 'SLOTS_AND_QUEUE';"
+
+        Using cmd As New SqlCommand(sql, sqlconn)
+            Dim obj = cmd.ExecuteScalar()
+            If obj Is Nothing OrElse IsDBNull(obj) Then
+                Return True
+            End If
+
+            Dim lastDate As Date = Convert.ToDateTime(obj).Date
+            Return (lastDate < Date.Today)
+        End Using
+    End Function
+
+    Private Sub MarkDailyResetCompletedToday()
+        EnsureConnectionOpen()
+        EnsureDailyResetTableExists()
+
+        Dim sql As String = "
+            IF EXISTS (SELECT 1 FROM dbo.Daily_System_Reset WHERE ResetKey = 'SLOTS_AND_QUEUE')
+                UPDATE dbo.Daily_System_Reset
+                SET LastResetDate = CAST(GETDATE() AS date),
+                    UpdatedAt = GETDATE()
+                WHERE ResetKey = 'SLOTS_AND_QUEUE';
+            ELSE
+                INSERT INTO dbo.Daily_System_Reset (ResetKey, LastResetDate, UpdatedAt)
+                VALUES ('SLOTS_AND_QUEUE', CAST(GETDATE() AS date), GETDATE());"
+
+        Using cmd As New SqlCommand(sql, sqlconn)
+            cmd.ExecuteNonQuery()
+        End Using
+    End Sub
+
     Private Sub ResetSlotsForNewDay(ByVal onlyPreviousDays As Boolean)
         EnsureConnectionOpen()
         EnsureStagedQueueTableExists()
 
+        Dim runFullReset As Boolean = (Not onlyPreviousDays) OrElse ShouldRunFullDailyResetToday()
+
         Dim resetSql As String
-        If onlyPreviousDays Then
+        If Not runFullReset Then
+            ' Same day restart: only clean up any orphaned rows dated strictly before today
             resetSql = "
                 DELETE SQ
                 FROM Staged_Queue_Transactions AS SQ
@@ -1688,6 +1737,7 @@ Public Class Dashboard
                       AND SlotNumber <> 'Queue'
                 );"
         Else
+            ' New day (first launch today or midnight rollover): reset all slots, queue, and waiting items
             resetSql = "
                 DELETE FROM Staged_Queue_Transactions;
 
@@ -1703,8 +1753,17 @@ Public Class Dashboard
             Using cmdReset As New SqlCommand(resetSql, sqlconn)
                 cmdReset.ExecuteNonQuery()
             End Using
+
+            If runFullReset Then
+                dismissedAssignUntil.Clear()
+                knownQueueTransactions.Clear()
+                knownWaitingTransactions.Clear()
+                transactionEntrySequence.Clear()
+                nextEntrySequenceNumber = 0
+                MarkDailyResetCompletedToday()
+            End If
         Catch ex As Exception
-            MessageBox.Show("Error resetting slots for the new day: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+            MessageBox.Show("Error resetting slots and queue for the new day: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
         End Try
     End Sub
 
@@ -1766,6 +1825,8 @@ Public Class Dashboard
     Private Sub Button7_Click(sender As Object, e As EventArgs) Handles Button7.Click
         ShowChildFormInPanel(Staff_register, Payment, GenTransaction, GenEmReport, GenComReport, CommissionSumRep, Staff_logs, Start, Customer_Manager)
     End Sub
+
+
 
     Private Sub PictureBox2_Click(sender As Object, e As EventArgs) Handles PictureBox2.Click
         If Staff_register IsNot Nothing AndAlso Not Staff_register.IsDisposed Then
@@ -1833,13 +1894,12 @@ Public Class Dashboard
                 Dim actionBtnTop As Integer = Math.Max(26, Math.Min(30, pnl.ClientSize.Height - btnHeight - 30))
 
                 Dim hasAssignBtn As Boolean = pnl.Controls.OfType(Of System.Windows.Forms.Button)().Any(Function(b) CStr(b.Tag) = "AssignStaffBtn")
-                Dim hasReceiptBtn As Boolean = pnl.Controls.OfType(Of System.Windows.Forms.Button)().Any(Function(b) CStr(b.Tag) = "ShowReceiptBtn")
 
                 For Each child As Control In pnl.Controls
                     If TypeOf child Is System.Windows.Forms.Button Then
                         If CStr(child.Tag) = "ChangeServiceBtn" Then
                             child.Size = New Size(98, 22)
-                            Dim rightAnchor As Integer = If(hasAssignBtn, 298, If(hasReceiptBtn, 214, 110))
+                            Dim rightAnchor As Integer = If(hasAssignBtn, 298, 110)
                             child.Location = New Point(Math.Max(12, pnl.ClientSize.Width - rightAnchor), actionBtnTop)
                             child.BringToFront()
                         ElseIf CStr(child.Tag) = "AssignStaffBtn" Then
@@ -1849,10 +1909,6 @@ Public Class Dashboard
                         ElseIf CStr(child.Tag) = "CancelSlotBtn" Then
                             child.Size = New Size(82, 22)
                             child.Location = New Point(Math.Max(12, pnl.ClientSize.Width - 102), actionBtnTop)
-                            child.BringToFront()
-                        ElseIf CStr(child.Tag) = "ShowReceiptBtn" Then
-                            child.Size = New Size(94, 22)
-                            child.Location = New Point(Math.Max(12, pnl.ClientSize.Width - 112), actionBtnTop)
                             child.BringToFront()
                         ElseIf CStr(child.Tag) = "SlotMaintBtn" Then
                             child.Height = 20
@@ -2469,7 +2525,6 @@ Public Class Dashboard
 
         If Not String.IsNullOrWhiteSpace(entry.TRNumber) Then
             dismissedAssignUntil.Remove(entry.TRNumber)
-            receiptEligibleTransactions.Add(entry.TRNumber.Trim())
             knownQueueTransactions.Remove(entry.TRNumber.Trim())
         End If
 
@@ -2499,9 +2554,7 @@ Public Class Dashboard
             cmd.ExecuteNonQuery()
         End Using
 
-        If hasValidStaff Then
-            CommitStagedTransactionToMainTables(entry.TRNumber, cleanStaffId)
-        Else
+        If Not hasValidStaff Then
             Dim plateDisplay As String = If(String.IsNullOrWhiteSpace(entry.PlateNumber), "VID " & entry.VID, entry.PlateNumber)
             NotifyWaitingForStaffInSlot(plateDisplay, entry.TRNumber, slotNumber)
         End If
@@ -2598,7 +2651,6 @@ Public Class Dashboard
 
         If Not String.IsNullOrWhiteSpace(entry.TRNumber) Then
             dismissedAssignUntil.Remove(entry.TRNumber)
-            receiptEligibleTransactions.Remove(entry.TRNumber)
             knownQueueTransactions.Remove(entry.TRNumber)
         End If
 
@@ -2701,8 +2753,7 @@ Public Class Dashboard
             COALESCE(B.Status, A.Status) AS SlotStatus,
             LTRIM(RTRIM(CONCAT(C.Fname, ' ', C.Lname, ' ', C.Extension))) AS Staff,
             ISNULL(D.plateNumber, '') AS PlateNumber,
-            ISNULL(B.TRNumber, '') AS TRNumber,
-            CASE WHEN SQ.TRNumber IS NOT NULL THEN 1 ELSE 0 END AS HasStagedRow
+            ISNULL(B.TRNumber, '') AS TRNumber
         FROM slot_tbl AS A WITH (NOLOCK)
         OUTER APPLY (
             SELECT TOP 1 SP.Status, SP.Staffid, SP.VID, SP.TRNumber
@@ -2715,12 +2766,10 @@ Public Class Dashboard
             ON C.Staffid = B.Staffid
         LEFT JOIN vehicle_reg AS D WITH (NOLOCK)
             ON D.rec = B.VID
-        LEFT JOIN Staged_Queue_Transactions AS SQ WITH (NOLOCK)
-            ON SQ.TRNumber = B.TRNumber
         ORDER BY TRY_CAST(REPLACE(LTRIM(RTRIM(A.Slot)), 'Slot', '') AS INT), A.Slot ASC;"
 
         Try
-            Dim rows As New List(Of Tuple(Of String, String, String, String, String, Boolean))()
+            Dim rows As New List(Of Tuple(Of String, String, String, String, String))()
 
             Using localConn As New SqlConnection(sqlconn.ConnectionString)
                 Using cmdLoad As New SqlCommand(slotQuery, localConn)
@@ -2734,8 +2783,7 @@ Public Class Dashboard
                                 reader("SlotStatus").ToString().Trim(),
                                 reader("Staff").ToString().Trim(),
                                 reader("PlateNumber").ToString().Trim(),
-                                reader("TRNumber").ToString().Trim(),
-                                Convert.ToBoolean(reader("HasStagedRow"))
+                                reader("TRNumber").ToString().Trim()
                             ))
                         End While
                     End Using
@@ -2758,11 +2806,6 @@ Public Class Dashboard
                 Dim staff As String = row.Item3
                 Dim plate As String = row.Item4
                 Dim trNumber As String = row.Item5
-                Dim hasStagedRow As Boolean = row.Item6
-
-                If Not String.IsNullOrWhiteSpace(trNumber) AndAlso hasStagedRow Then
-                    receiptEligibleTransactions.Add(trNumber)
-                End If
 
                 Dim isUnavailable As Boolean = String.Equals(rawStatus, "Unavailable", StringComparison.OrdinalIgnoreCase)
                 Dim isAvailable As Boolean = String.Equals(rawStatus, "Available", StringComparison.OrdinalIgnoreCase)
@@ -2771,7 +2814,6 @@ Public Class Dashboard
                     (String.IsNullOrWhiteSpace(staff) OrElse String.Equals(rawStatus, "Waiting", StringComparison.OrdinalIgnoreCase))
 
                 If isWaitingForStaff AndAlso Not String.IsNullOrWhiteSpace(trNumber) Then
-                    receiptEligibleTransactions.Add(trNumber)
                     activeWaitingTRs.Add(trNumber)
                     If Not knownWaitingTransactions.Contains(trNumber) Then
                         knownWaitingTransactions.Add(trNumber)
@@ -2785,11 +2827,6 @@ Public Class Dashboard
                 Dim statusColor As Color = If(isUnavailable, Color.Firebrick,
                                              If(isAvailable, Color.Black,
                                              If(isWaitingForStaff, Color.DarkGoldenrod, Color.Green)))
-
-                Dim canShowReceiptOnSlot As Boolean = isJobInProgress AndAlso
-                                                      Not isWaitingForStaff AndAlso
-                                                      Not String.IsNullOrWhiteSpace(trNumber) AndAlso
-                                                      receiptEligibleTransactions.Contains(trNumber)
 
                 totalSlots += 1
                 If isAvailable Then
@@ -2866,7 +2903,7 @@ Public Class Dashboard
                         .Text = "Change Service",
                         .Font = New Font("Segoe UI", 8.0F, FontStyle.Bold),
                         .Size = New Size(98, 22),
-                        .Location = New Point(Math.Max(12, pnl.ClientSize.Width - If(isWaitingForStaff, 298, If(canShowReceiptOnSlot, 214, 110))), 28),
+                        .Location = New Point(Math.Max(12, pnl.ClientSize.Width - If(isWaitingForStaff, 298, 110)), 28),
                         .BackColor = Color.FromArgb(255, 243, 205),
                         .Tag = "ChangeServiceBtn"
                     }
@@ -2902,19 +2939,6 @@ Public Class Dashboard
                     AddHandler btnCancelSlot.Click, AddressOf SlotCancelWaitingButton_Click
                     pnl.Controls.Add(btnCancelSlot)
                     btnCancelSlot.BringToFront()
-                ElseIf canShowReceiptOnSlot Then
-                    Dim btnShowReceipt As New System.Windows.Forms.Button With {
-                        .Text = "Show receipt",
-                        .Font = New Font("Segoe UI", 8.0F, FontStyle.Bold),
-                        .Size = New Size(94, 22),
-                        .Location = New Point(Math.Max(12, pnl.ClientSize.Width - 112), 28),
-                        .BackColor = Color.FromArgb(212, 237, 218),
-                        .Tag = "ShowReceiptBtn"
-                    }
-                    btnShowReceipt.AccessibleDescription = trNumber
-                    AddHandler btnShowReceipt.Click, AddressOf SlotShowReceiptButton_Click
-                    pnl.Controls.Add(btnShowReceipt)
-                    btnShowReceipt.BringToFront()
                 ElseIf canManage Then
                     If isAvailable Then
                         Dim btnMiniUnavailable As New System.Windows.Forms.Button With {
@@ -2981,22 +3005,30 @@ Public Class Dashboard
         End Try
     End Sub
 
-    Private Function GetActiveSlotTRNumber(ByVal slotNumber As String) As String
+    Private Function GetActiveSlotTransactionInfo(ByVal slotNumber As String) As Tuple(Of String, String)
         EnsureConnectionOpen()
         Dim sql As String = "
-            SELECT TOP 1 ISNULL(TRNumber, '')
+            SELECT TOP 1
+                ISNULL(TRNumber, '') AS TRNumber,
+                ISNULL(CAST(Staffid AS VARCHAR(50)), '') AS StaffId
             FROM Service_progress
             WHERE SlotNumber = @SlotNumber
               AND Status IN ('On Progress', 'On going', 'Waiting');"
 
         Using cmd As New SqlCommand(sql, sqlconn)
             cmd.Parameters.AddWithValue("@SlotNumber", slotNumber)
-            Dim obj = cmd.ExecuteScalar()
-            If obj Is Nothing OrElse IsDBNull(obj) Then Return ""
-            Return obj.ToString().Trim()
+            Using reader As SqlDataReader = cmd.ExecuteReader()
+                If reader.Read() Then
+                    Return Tuple.Create(
+                        reader("TRNumber").ToString().Trim(),
+                        reader("StaffId").ToString().Trim()
+                    )
+                End If
+            End Using
         End Using
-    End Function
 
+        Return Tuple.Create("", "")
+    End Function
     Private Sub SlotButton_Click(sender As Object, e As EventArgs)
         Dim clickedButton As System.Windows.Forms.Button = DirectCast(sender, System.Windows.Forms.Button)
         Dim selectedSlot As String = "Slot " & clickedButton.Tag.ToString().Trim()
@@ -3004,14 +3036,26 @@ Public Class Dashboard
         Dim confirm = MessageBox.Show("Do you want make this job progress complete?", "Confirm Completion", MessageBoxButtons.YesNo, MessageBoxIcon.Question)
         If confirm = DialogResult.Yes Then
             Try
-                Dim completedTrNumber As String = GetActiveSlotTRNumber(selectedSlot)
+                Dim activeInfo = GetActiveSlotTransactionInfo(selectedSlot)
+                Dim completedTrNumber As String = activeInfo.Item1
+                Dim completedStaffId As String = activeInfo.Item2
+
                 If Not String.IsNullOrWhiteSpace(completedTrNumber) Then
-                    receiptEligibleTransactions.Remove(completedTrNumber)
+                    CommitStagedTransactionToMainTables(completedTrNumber, completedStaffId)
                 End If
 
                 restorestafflog(selectedSlot)
                 deleteonprogress(selectedSlot)
                 updateslot(selectedSlot)
+
+                If Not String.IsNullOrWhiteSpace(completedTrNumber) Then
+                    isModalDialogOpen = True
+                    Try
+                        TransactionReceipt.ShowReceiptForTransaction(completedTrNumber)
+                    Finally
+                        isModalDialogOpen = False
+                    End Try
+                End If
 
                 ' Priority by earliest TRNumber made (whether Waiting for Staff or On Queue)
                 Dim nextEntry As QueueEntryInfo = GetNextPriorityEntry()
@@ -3060,12 +3104,62 @@ Public Class Dashboard
         End If
     End Sub
 
+    Private transactionEntrySequence As New Dictionary(Of String, Long)(StringComparer.OrdinalIgnoreCase)
+    Private nextEntrySequenceNumber As Long = 0
+
+    Public Sub RecordTransactionEntryOrder(ByVal trNumber As String)
+        Dim cleanTr As String = If(trNumber, "").Trim()
+        If String.IsNullOrWhiteSpace(cleanTr) Then Return
+        If Not transactionEntrySequence.ContainsKey(cleanTr) Then
+            nextEntrySequenceNumber += 1
+            transactionEntrySequence(cleanTr) = nextEntrySequenceNumber
+        End If
+    End Sub
+
+    Private Function GetEntrySortKey(ByVal trNumber As String) As Long
+        Dim cleanTr As String = If(trNumber, "").Trim()
+        If String.IsNullOrWhiteSpace(cleanTr) Then Return Long.MaxValue
+
+        Dim seqVal As Long
+        If transactionEntrySequence.TryGetValue(cleanTr, seqVal) Then
+            Return seqVal
+        End If
+
+        ' Fallback if Dashboard restarted while staged/transaction rows exist
+        Try
+            EnsureConnectionOpen()
+            Dim sql As String = "
+                SELECT TOP 1 DATEDIFF(MILLISECOND, CAST(GETDATE() AS DATETIME),
+                    COALESCE(
+                        (SELECT TOP 1 SQ.CreatedAt FROM Staged_Queue_Transactions SQ WHERE SQ.TRNumber = @TR),
+                        (SELECT TOP 1 T.TransactionDate FROM Transaction_tbl T WHERE T.TransactionNumber = @TR),
+                        GETDATE()
+                    ))
+                ;"
+            Using cmd As New SqlCommand(sql, sqlconn)
+                cmd.Parameters.AddWithValue("@TR", cleanTr)
+                Dim obj = cmd.ExecuteScalar()
+                If obj IsNot Nothing AndAlso Not IsDBNull(obj) Then
+                    seqVal = Convert.ToInt64(obj)
+                    transactionEntrySequence(cleanTr) = seqVal
+                    Return seqVal
+                End If
+            End Using
+        Catch
+        End Try
+
+        nextEntrySequenceNumber += 1
+        transactionEntrySequence(cleanTr) = nextEntrySequenceNumber
+        Return nextEntrySequenceNumber
+    End Function
+
     Private Function GetNextPriorityEntry() As QueueEntryInfo
         EnsureConnectionOpen()
 
-        ' Priority by earliest TRNumber made whether in Queue or Waiting for Staff
+        Dim candidates As New List(Of QueueEntryInfo)()
+
         Dim sql As String = "
-            SELECT TOP 1
+            SELECT
                 SP.TRNumber,
                 SP.VID,
                 ISNULL(CAST(SP.Staffid AS VARCHAR(50)), '') AS StaffId,
@@ -3080,13 +3174,12 @@ Public Class Dashboard
                OR (
                    SP.Status IN ('On Progress', 'On going', 'Waiting')
                    AND (SP.Staffid IS NULL OR LTRIM(RTRIM(CAST(SP.Staffid AS VARCHAR(50)))) IN ('', 'QUEUE'))
-               )
-            ORDER BY SP.TRNumber ASC;"
+               );"
 
         Using cmd As New SqlCommand(sql, sqlconn)
             Using reader As SqlDataReader = cmd.ExecuteReader()
-                If reader.Read() Then
-                    Return New QueueEntryInfo With {
+                While reader.Read()
+                    candidates.Add(New QueueEntryInfo With {
                         .TRNumber = reader("TRNumber").ToString().Trim(),
                         .VID = reader("VID").ToString().Trim(),
                         .StaffId = reader("Staffid").ToString().Trim(),
@@ -3094,14 +3187,18 @@ Public Class Dashboard
                         .Status = reader("Status").ToString().Trim(),
                         .PlateNumber = reader("PlateNumber").ToString().Trim(),
                         .StaffName = reader("StaffName").ToString().Trim()
-                    }
-                End If
+                    })
+                End While
             End Using
         End Using
 
-        Return Nothing
-    End Function
+        If candidates.Count = 0 Then Return Nothing
 
+        Return candidates.
+            OrderBy(Function(x) GetEntrySortKey(x.TRNumber)).
+            ThenBy(Function(x) x.TRNumber, StringComparer.OrdinalIgnoreCase).
+            FirstOrDefault()
+    End Function
     Sub restorestafflog(ByVal slotnumber As String)
         EnsureConnectionOpen()
 

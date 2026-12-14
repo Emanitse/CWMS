@@ -1460,27 +1460,18 @@ Public Class Transaction
             End Try
         End Using
 
-        Dim showUpdatedReceipt As Boolean = (Not isStagedRow) AndAlso
-            String.Equals(editingStatus, "On Progress", StringComparison.OrdinalIgnoreCase)
-
         ExitEditServiceMode()
         ResetTransactionInputs()
         CloseBlurBackdrop()
         Me.Close()
 
-        If showUpdatedReceipt Then
-            TransactionReceipt.ShowReceiptForTransaction(targetTr)
-        End If
-
         NotifyConnectedFormsAfterSave(targetTr)
 
-        If Not showUpdatedReceipt Then
-            MessageBox.Show(
-                "Services have been updated.",
-                "Services Updated",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information)
-        End If
+        MessageBox.Show(
+            "Services have been updated.",
+            "Services Updated",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Information)
     End Sub
 
     Private Sub Button3_Click(sender As Object, e As EventArgs) Handles Button3.Click
@@ -1555,33 +1546,30 @@ Public Class Transaction
         Dim placedInWaitingSlot As Boolean = False
         Dim placedInQueue As Boolean = False
 
-        If Not startsServiceNow Then
-            Dim stagedStaffId As String = If(DataGridView3.SelectedRows.Count > 0,
-                                              DataGridView3.SelectedRows(0).Cells(0).Value.ToString(),
-                                              QueueUnassignedStaffId)
-            savestagedtransaction(stagedStaffId, vid)
-
-            If isQueueSelected Then
-                saveprogress(stagedStaffId, "Queue", "On Queue", vid)
-                placedInQueue = True
-            Else
-                saveprogress(stagedStaffId, chosenSlot, "Waiting", vid)
-                updateslot(chosenSlot)
-                placedInWaitingSlot = True
+        ' Always stage transaction first; commit to SQL and show receipt only when service completes
+        Dim primaryStaffId As String = If(DataGridView3.SelectedRows.Count > 0,
+                                          DataGridView3.SelectedRows(0).Cells(0).Value.ToString().Trim(),
+                                          QueueUnassignedStaffId)
+        savestagedtransaction(primaryStaffId, vid)
+        For Each frm As Form In Application.OpenForms
+            If frm IsNot Nothing AndAlso Not frm.IsDisposed AndAlso TypeOf frm Is Dashboard Then
+                DirectCast(frm, Dashboard).RecordTransactionEntryOrder(currentTrNo)
             End If
-        Else
+        Next
+
+        If isQueueSelected Then
+            saveprogress(primaryStaffId, "Queue", "On Queue", vid)
+            placedInQueue = True
+        ElseIf startsServiceNow Then
             For Each r As DataGridViewRow In DataGridView3.SelectedRows
-                Dim selectedStaffId As String = r.Cells(0).Value.ToString()
-                transaction(selectedStaffId)
-                savecommision(selectedStaffId)
+                Dim selectedStaffId As String = r.Cells(0).Value.ToString().Trim()
                 saveprogress(selectedStaffId, chosenSlot, "On Progress", vid)
             Next
-
-            For Each x As DataGridViewRow In DataGridView2.Rows
-                treceipt(x.Cells(0).Value.ToString(), Convert.ToDecimal(x.Cells(2).Value))
-            Next
-
             updateslot(chosenSlot)
+        Else
+            saveprogress(primaryStaffId, chosenSlot, "Waiting", vid)
+            updateslot(chosenSlot)
+            placedInWaitingSlot = True
         End If
 
         readslotavailable()
@@ -1594,7 +1582,6 @@ Public Class Transaction
                 "Moved to Slot",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information)
-            TransactionReceipt.ShowReceiptForTransaction(currentTrNo)
         End If
 
         ResetTransactionInputs()
@@ -1761,5 +1748,9 @@ Public Class Transaction
             cmdLog.Parameters.AddWithValue("@T_stat", newStat)
             cmdLog.ExecuteNonQuery()
         End Using
+    End Sub
+
+    Private Sub Panel1_Paint(sender As Object, e As PaintEventArgs) Handles Panel1.Paint
+
     End Sub
 End Class
