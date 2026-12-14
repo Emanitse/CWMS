@@ -629,7 +629,7 @@
                             <Paragraph>
                               <TextRuns>
                                 <TextRun>
-                                  <Value>=Sum(Fields!TotalAmount.Value)</Value>
+                                  <Value>=FormatNumber(Sum(Fields!TotalAmount.Value), 2)</Value>
                                   <Style>
                                     <FontSize>8pt</FontSize>
                                     <FontWeight>Bold</FontWeight>
@@ -664,7 +664,7 @@
                             <Paragraph>
                               <TextRuns>
                                 <TextRun>
-                                  <Value>=Sum(Fields!NetAmount.Value)</Value>
+                                  <Value>=FormatNumber(Sum(Fields!NetAmount.Value), 2)</Value>
                                   <Style>
                                     <FontSize>8pt</FontSize>
                                     <FontWeight>Bold</FontWeight>
@@ -937,7 +937,7 @@
                   </TablixCells>
                 </TablixRow>
                 <TablixRow>
-                  <Height>0.25in</Height>
+                  <Height>0.375in</Height>
                   <TablixCells>
                     <TablixCell>
                       <CellContents>
@@ -948,7 +948,7 @@
                             <Paragraph>
                               <TextRuns>
                                 <TextRun>
-                                  <Value>Carwash Boy Salary</Value>
+                                  <Value>Carwash Boy Expense</Value>
                                   <Style>
                                     <FontSize>8pt</FontSize>
                                     <FontWeight>Bold</FontWeight>
@@ -1165,7 +1165,7 @@
                             <Paragraph>
                               <TextRuns>
                                 <TextRun>
-                                  <Value>=Sum(Fields!TotalAmount.Value) - Sum(Fields!NetAmount.Value)</Value>
+                                  <Value>=FormatNumber(Sum(Fields!TotalAmount.Value) - Sum(Fields!NetAmount.Value), 2)</Value>
                                   <Style>
                                     <FontSize>8pt</FontSize>
                                     <FontWeight>Bold</FontWeight>
@@ -1189,7 +1189,6 @@
                             <PaddingBottom>2pt</PaddingBottom>
                           </Style>
                         </Textbox>
-                        <rd:Selected>true</rd:Selected>
                       </CellContents>
                     </TablixCell>
                     <TablixCell>
@@ -1201,7 +1200,7 @@
                             <Paragraph>
                               <TextRuns>
                                 <TextRun>
-                                  <Value>=Parameters!water_bill.Value</Value>
+                                  <Value>=FormatNumber((Parameters!water_bill.Value), 2)</Value>
                                   <Style>
                                     <FontSize>8pt</FontSize>
                                     <FontWeight>Bold</FontWeight>
@@ -1236,7 +1235,7 @@
                             <Paragraph>
                               <TextRuns>
                                 <TextRun>
-                                  <Value>=Parameters!electricity_bill.Value</Value>
+                                  <Value>=FormatNumber((Parameters!electricity_bill.Value), 2)</Value>
                                   <Style>
                                     <FontSize>8pt</FontSize>
                                     <FontWeight>Bold</FontWeight>
@@ -1271,7 +1270,7 @@
                             <Paragraph>
                               <TextRuns>
                                 <TextRun>
-                                  <Value>=Parameters!cleaning_materials.Value</Value>
+                                  <Value>=FormatNumber((Parameters!cleaning_materials.Value), 2)</Value>
                                   <Style>
                                     <FontSize>8pt</FontSize>
                                     <FontWeight>Bold</FontWeight>
@@ -1733,7 +1732,7 @@
                             <Paragraph>
                               <TextRuns>
                                 <TextRun>
-                                  <Value>=Sum(Fields!NetAmount.Value) - CDbl(Parameters!water_bill.Value) - CDbl(Parameters!electricity_bill.Value) - CDbl(Parameters!cleaning_materials.Value)</Value>
+                                  <Value>=FormatNumber(Sum(Fields!NetAmount.Value) - CDbl(Parameters!water_bill.Value) - CDbl(Parameters!electricity_bill.Value) - CDbl(Parameters!cleaning_materials.Value), 2)</Value>
                                   <Style>
                                     <FontStyle>Normal</FontStyle>
                                     <FontSize>8pt</FontSize>
@@ -1841,7 +1840,7 @@
             <DataSetName>DataSet1</DataSetName>
             <Top>0.22791in</Top>
             <Left>0.24132in</Left>
-            <Height>2in</Height>
+            <Height>2.125in</Height>
             <Width>7.32055in</Width>
             <Style>
               <Border>
@@ -1851,7 +1850,7 @@
             </Style>
           </Tablix>
         </ReportItems>
-        <Height>2.22791in</Height>
+        <Height>2.35291in</Height>
         <Style />
       </Body>
       <Width>8.19667in</Width>

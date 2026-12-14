@@ -3,7 +3,7 @@ Imports System.Text
 Imports Microsoft.Reporting.WinForms
 
 Public Class GenComReport
-    Private Const MaxExpenseLength As Integer = 10
+    Private Const MaxExpenseLength As Integer = 12
 
     Private backdropBox As PictureBox
     Private isUpdatingLayout As Boolean = False
@@ -18,21 +18,92 @@ Public Class GenComReport
         Me.Location = New Point(x, y)
     End Sub
 
+    Private Function SanitizeExpenseInput(rawText As String) As String
+        If String.IsNullOrEmpty(rawText) Then Return String.Empty
+
+        Dim cleaned As New StringBuilder(rawText.Length)
+        Dim seenDot As Boolean = False
+
+        For Each ch As Char In rawText
+            If Char.IsDigit(ch) Then
+                cleaned.Append(ch)
+            ElseIf ch = "."c AndAlso Not seenDot Then
+                cleaned.Append(ch)
+                seenDot = True
+            End If
+        Next
+
+        Dim raw As String = cleaned.ToString()
+        If raw.Length > 1 AndAlso raw.StartsWith("0"c) AndAlso raw(1) <> "."c Then
+            raw = raw.TrimStart("0"c)
+            If raw = String.Empty Then raw = "0"
+        End If
+
+        If raw.Length > MaxExpenseLength Then
+            raw = raw.Substring(0, MaxExpenseLength)
+        End If
+
+        Return raw
+    End Function
+
+    Private Function FormatExpenseWhileTyping(rawText As String) As String
+        Dim clean As String = SanitizeExpenseInput(rawText)
+        If String.IsNullOrEmpty(clean) Then Return String.Empty
+
+        Dim hasDot As Boolean = clean.Contains("."c)
+        Dim parts = clean.Split("."c)
+        Dim intDigits As String = parts(0)
+        Dim decDigits As String = If(parts.Length > 1, parts(1), String.Empty)
+
+        If decDigits.Length > 2 Then
+            decDigits = decDigits.Substring(0, 2)
+        End If
+
+        Dim intVal As Decimal
+        Dim formattedInt As String
+        If Decimal.TryParse(intDigits, NumberStyles.None, CultureInfo.InvariantCulture, intVal) Then
+            formattedInt = intVal.ToString("#,##0", CultureInfo.InvariantCulture)
+        Else
+            formattedInt = intDigits
+        End If
+
+        If hasDot Then
+            Return formattedInt & "." & decDigits
+        End If
+
+        Return formattedInt
+    End Function
+
     Private Function ParseExpense(txt As TextBox) As Decimal
         If txt Is Nothing Then Return 0D
 
+        Dim clean As String = SanitizeExpenseInput(txt.Text)
+        If String.IsNullOrEmpty(clean) OrElse clean = "." Then Return 0D
+
         Dim val As Decimal
         If Decimal.TryParse(
-            txt.Text.Trim(),
+            clean,
             NumberStyles.AllowDecimalPoint,
             CultureInfo.InvariantCulture,
             val
         ) AndAlso val >= 0D Then
-            Return val
+            Return Math.Round(val, 2, MidpointRounding.AwayFromZero)
         End If
 
         Return 0D
     End Function
+
+    Private Sub FormatExpenseBoxFinal(tb As TextBox)
+        If tb Is Nothing Then Return
+
+        Dim val As Decimal = ParseExpense(tb)
+        isFormattingExpense = True
+        Try
+            tb.Text = val.ToString("#,##0.00", CultureInfo.InvariantCulture)
+        Finally
+            isFormattingExpense = False
+        End Try
+    End Sub
 
     Private Sub EnsureBackgroundBlur()
         If isUpdatingLayout OrElse Me.Parent Is Nothing Then Return
@@ -127,7 +198,8 @@ Public Class GenComReport
         Dim tb = TryCast(sender, TextBox)
         If tb Is Nothing Then Return
 
-        If tb.Text = "0" OrElse tb.Text = "0.00" Then
+        Dim val As Decimal = ParseExpense(tb)
+        If val = 0D Then
             tb.Clear()
         Else
             tb.SelectAll()
@@ -140,9 +212,7 @@ Public Class GenComReport
         Dim tb = TryCast(sender, TextBox)
         If tb Is Nothing Then Return
 
-        If String.IsNullOrWhiteSpace(tb.Text) OrElse tb.Text = "." Then
-            tb.Text = "0"
-        End If
+        FormatExpenseBoxFinal(tb)
     End Sub
 
     Private Sub ExpenseTextBox_KeyPress(sender As Object, e As KeyPressEventArgs) _
@@ -167,32 +237,24 @@ Public Class GenComReport
 
         isFormattingExpense = True
         Try
-            Dim cleaned As New StringBuilder()
-            Dim seenDot As Boolean = False
+            Dim oldText As String = tb.Text
+            Dim oldSelStart As Integer = Math.Max(0, Math.Min(tb.SelectionStart, oldText.Length))
+            Dim digitsAndDotsBeforeCaret As Integer = SanitizeExpenseInput(oldText.Substring(0, oldSelStart)).Length
 
-            For Each ch As Char In tb.Text
-                If Char.IsDigit(ch) Then
-                    cleaned.Append(ch)
-                ElseIf ch = "."c AndAlso Not seenDot Then
-                    cleaned.Append(ch)
-                    seenDot = True
-                End If
-            Next
+            Dim formatted As String = FormatExpenseWhileTyping(oldText)
+            If Not String.Equals(oldText, formatted, StringComparison.Ordinal) Then
+                tb.Text = formatted
 
-            Dim raw As String = cleaned.ToString()
-            If raw.Length > 1 AndAlso raw.StartsWith("0"c) AndAlso raw(1) <> "."c Then
-                raw = raw.TrimStart("0"c)
-                If raw = String.Empty Then raw = "0"
-            End If
-
-            If raw.Length > MaxExpenseLength Then
-                raw = raw.Substring(0, MaxExpenseLength)
-            End If
-
-            If tb.Text <> raw Then
-                Dim pos As Integer = Math.Min(tb.SelectionStart, raw.Length)
-                tb.Text = raw
-                tb.SelectionStart = Math.Max(0, pos)
+                Dim newPos As Integer = 0
+                Dim matchedChars As Integer = 0
+                While newPos < formatted.Length AndAlso matchedChars < digitsAndDotsBeforeCaret
+                    Dim c As Char = formatted(newPos)
+                    If Char.IsDigit(c) OrElse c = "."c Then
+                        matchedChars += 1
+                    End If
+                    newPos += 1
+                End While
+                tb.SelectionStart = Math.Max(0, Math.Min(newPos, formatted.Length))
             End If
         Finally
             isFormattingExpense = False
@@ -209,6 +271,7 @@ Public Class GenComReport
         For Each tb In expenseBoxes
             If tb IsNot Nothing Then
                 tb.MaxLength = MaxExpenseLength
+                FormatExpenseBoxFinal(tb)
             End If
         Next
     End Sub
@@ -256,6 +319,10 @@ Public Class GenComReport
             DateTimePicker2.Value.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture)
         )
 
+        FormatExpenseBoxFinal(txtWaterBill)
+        FormatExpenseBoxFinal(txtElectricityBill)
+        FormatExpenseBoxFinal(txtCleaningMaterials)
+
         Dim waterBill As Decimal = ParseExpense(txtWaterBill)
         Dim electricityBill As Decimal = ParseExpense(txtElectricityBill)
         Dim cleaningMaterials As Decimal = ParseExpense(txtCleaningMaterials)
@@ -266,9 +333,9 @@ Public Class GenComReport
             New ReportParameter("dfrom", DateTimePicker1.Value.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture)),
             New ReportParameter("dto", DateTimePicker2.Value.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture)),
             New ReportParameter("fname", generatedBy),
-            New ReportParameter("water_bill", waterBill.ToString("0.00", CultureInfo.InvariantCulture)),
-            New ReportParameter("electricity_bill", electricityBill.ToString("0.00", CultureInfo.InvariantCulture)),
-            New ReportParameter("cleaning_materials", cleaningMaterials.ToString("0.00", CultureInfo.InvariantCulture))
+            New ReportParameter("water_bill", waterBill.ToString("#,##0.00", CultureInfo.InvariantCulture)),
+            New ReportParameter("electricity_bill", electricityBill.ToString("#,##0.00", CultureInfo.InvariantCulture)),
+            New ReportParameter("cleaning_materials", cleaningMaterials.ToString("#,##0.00", CultureInfo.InvariantCulture))
         }
 
         ReportViewer1.LocalReport.SetParameters(reportParams)

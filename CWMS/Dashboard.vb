@@ -26,6 +26,8 @@ Public Class Dashboard
     Private knownQueueTransactions As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
     Private knownWaitingTransactions As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
     Private hasLoadedSlotsOnce As Boolean = False
+    Private transactionEntrySequence As New Dictionary(Of String, Long)(StringComparer.OrdinalIgnoreCase)
+    Private nextEntrySequenceNumber As Long = 0
 
     Protected Overrides Sub OnShown(e As EventArgs)
         MyBase.OnShown(e)
@@ -1713,7 +1715,6 @@ Public Class Dashboard
 
         Dim resetSql As String
         If Not runFullReset Then
-            ' Same day restart: only clean up any orphaned rows dated strictly before today
             resetSql = "
                 DELETE SQ
                 FROM Staged_Queue_Transactions AS SQ
@@ -1737,7 +1738,6 @@ Public Class Dashboard
                       AND SlotNumber <> 'Queue'
                 );"
         Else
-            ' New day (first launch today or midnight rollover): reset all slots, queue, and waiting items
             resetSql = "
                 DELETE FROM Staged_Queue_Transactions;
 
@@ -1825,8 +1825,6 @@ Public Class Dashboard
     Private Sub Button7_Click(sender As Object, e As EventArgs) Handles Button7.Click
         ShowChildFormInPanel(Staff_register, Payment, GenTransaction, GenEmReport, GenComReport, CommissionSumRep, Staff_logs, Start, Customer_Manager)
     End Sub
-
-
 
     Private Sub PictureBox2_Click(sender As Object, e As EventArgs) Handles PictureBox2.Click
         If Staff_register IsNot Nothing AndAlso Not Staff_register.IsDisposed Then
@@ -2250,7 +2248,7 @@ Public Class Dashboard
                     AddHandler btnToSlot.Click, AddressOf QueueMoveToSlot_Click
 
                     Dim btnChangeSvcQueue As New System.Windows.Forms.Button With {
-                        .Text = "Change Service",
+                        .Text = "Modify Service",
                         .Font = New Font("Segoe UI", 8.0F, FontStyle.Bold),
                         .Size = New Size(96, 26),
                         .Location = New Point(94, 52),
@@ -3029,6 +3027,7 @@ Public Class Dashboard
 
         Return Tuple.Create("", "")
     End Function
+
     Private Sub SlotButton_Click(sender As Object, e As EventArgs)
         Dim clickedButton As System.Windows.Forms.Button = DirectCast(sender, System.Windows.Forms.Button)
         Dim selectedSlot As String = "Slot " & clickedButton.Tag.ToString().Trim()
@@ -3041,6 +3040,23 @@ Public Class Dashboard
                 Dim completedStaffId As String = activeInfo.Item2
 
                 If Not String.IsNullOrWhiteSpace(completedTrNumber) Then
+                    Dim payForm As Transaction = Application.OpenForms().OfType(Of Transaction)().FirstOrDefault()
+                    If payForm Is Nothing OrElse payForm.IsDisposed Then
+                        payForm = New Transaction()
+                    End If
+
+                    isModalDialogOpen = True
+                    Dim paidOk As Boolean
+                    Try
+                        paidOk = payForm.OpenPaymentCompletionForTransaction(completedTrNumber, selectedSlot, completedStaffId, Me)
+                    Finally
+                        isModalDialogOpen = False
+                    End Try
+
+                    If Not paidOk Then
+                        Return
+                    End If
+
                     CommitStagedTransactionToMainTables(completedTrNumber, completedStaffId)
                 End If
 
@@ -3057,7 +3073,7 @@ Public Class Dashboard
                     End Try
                 End If
 
-                ' Priority by earliest TRNumber made (whether Waiting for Staff or On Queue)
+                ' Priority by earliest TRNumber/entry made (whether Waiting for Staff or On Queue)
                 Dim nextEntry As QueueEntryInfo = GetNextPriorityEntry()
                 If nextEntry IsNot Nothing Then
                     Dim plateDisplay As String = If(String.IsNullOrWhiteSpace(nextEntry.PlateNumber), "VID " & nextEntry.VID, nextEntry.PlateNumber)
@@ -3066,13 +3082,11 @@ Public Class Dashboard
                         Not String.Equals(existingSlot, "Queue", StringComparison.OrdinalIgnoreCase)
 
                     If isWaitingInOwnSlot Then
-                        ' Keep its existing slot; only ask which available staff to assign
                         Dim chosenStaffId As String = PromptStaffForSlot(plateDisplay, nextEntry.TRNumber, existingSlot)
                         If Not String.IsNullOrWhiteSpace(chosenStaffId) Then
                             AssignStaffToSlotEntry(nextEntry, chosenStaffId)
                         End If
                     Else
-                        ' Entry is from Queue: assign into the newly completed slot
                         If IsQueueEntryUnassigned(nextEntry) Then
                             Dim chosenStaffId As String = PromptStaffForSlot(plateDisplay, nextEntry.TRNumber, selectedSlot)
                             If Not String.IsNullOrWhiteSpace(chosenStaffId) Then
@@ -3104,9 +3118,6 @@ Public Class Dashboard
         End If
     End Sub
 
-    Private transactionEntrySequence As New Dictionary(Of String, Long)(StringComparer.OrdinalIgnoreCase)
-    Private nextEntrySequenceNumber As Long = 0
-
     Public Sub RecordTransactionEntryOrder(ByVal trNumber As String)
         Dim cleanTr As String = If(trNumber, "").Trim()
         If String.IsNullOrWhiteSpace(cleanTr) Then Return
@@ -3125,7 +3136,6 @@ Public Class Dashboard
             Return seqVal
         End If
 
-        ' Fallback if Dashboard restarted while staged/transaction rows exist
         Try
             EnsureConnectionOpen()
             Dim sql As String = "
@@ -3199,6 +3209,7 @@ Public Class Dashboard
             ThenBy(Function(x) x.TRNumber, StringComparer.OrdinalIgnoreCase).
             FirstOrDefault()
     End Function
+
     Sub restorestafflog(ByVal slotnumber As String)
         EnsureConnectionOpen()
 

@@ -35,6 +35,14 @@ Public Class Transaction
     Private initialEditServicesSignature As String = ""
     Private initialEditPaymentAmount As Decimal = 0D
 
+    ' Post-Completion Payment Mode state
+    Private isPaymentCompletionMode As Boolean = False
+    Private completionTrNumber As String = ""
+    Private completionVid As String = ""
+    Private completionSlotNumber As String = ""
+    Private completionStaffId As String = ""
+    Private completionSucceeded As Boolean = False
+
     <DllImport("user32.dll", SetLastError:=True)>
     Private Shared Function SetWindowPos(hWnd As IntPtr,
                                          hWndInsertAfter As IntPtr,
@@ -264,16 +272,40 @@ Public Class Transaction
 
         Dim btnPlate = Me.Controls.Find("btnSelectPlate", True).FirstOrDefault()
         If btnPlate IsNot Nothing Then
-            btnPlate.Enabled = Not active
+            btnPlate.Enabled = Not active AndAlso Not isPaymentCompletionMode
         End If
 
-        If Button1 IsNot Nothing Then Button1.Enabled = Not active
-        If DataGridView1 IsNot Nothing Then DataGridView1.Enabled = Not active
-        If ComboBox1 IsNot Nothing Then ComboBox1.Enabled = Not active
-        If DataGridView3 IsNot Nothing Then DataGridView3.Enabled = Not active
+        If Button1 IsNot Nothing Then Button1.Enabled = Not active AndAlso Not isPaymentCompletionMode
+        If Button2 IsNot Nothing Then Button2.Enabled = Not isPaymentCompletionMode
+        If DataGridView1 IsNot Nothing Then DataGridView1.Enabled = Not active AndAlso Not isPaymentCompletionMode
+        If DataGridView2 IsNot Nothing Then DataGridView2.Enabled = Not isPaymentCompletionMode
+        If ComboBox1 IsNot Nothing Then ComboBox1.Enabled = Not active AndAlso Not isPaymentCompletionMode
+        If DataGridView3 IsNot Nothing Then DataGridView3.Enabled = Not active AndAlso Not isPaymentCompletionMode
 
-        If Button3 IsNot Nothing Then
-            Button3.Text = If(active, "Update Service", originalButton3Text)
+        If isPaymentCompletionMode Then
+            If TextBox4 IsNot Nothing Then
+                TextBox4.Enabled = True
+                TextBox4.ReadOnly = False
+            End If
+            If Button3 IsNot Nothing Then
+                Button3.Text = "Complete"
+            End If
+        ElseIf active Then
+            If TextBox4 IsNot Nothing Then
+                TextBox4.Enabled = False
+                TextBox4.ReadOnly = True
+            End If
+            If Button3 IsNot Nothing Then
+                Button3.Text = "Update Service"
+            End If
+        Else
+            If TextBox4 IsNot Nothing Then
+                TextBox4.Enabled = False
+                TextBox4.ReadOnly = True
+            End If
+            If Button3 IsNot Nothing Then
+                Button3.Text = If(String.IsNullOrWhiteSpace(originalButton3Text), "Process", originalButton3Text)
+            End If
         End If
     End Sub
 
@@ -285,6 +317,18 @@ Public Class Transaction
         editingStatus = ""
         initialEditServicesSignature = ""
         initialEditPaymentAmount = 0D
+        If Not isPaymentCompletionMode Then
+            SetEditModeControls(False)
+        End If
+    End Sub
+
+    Private Sub ExitPaymentCompletionMode()
+        isPaymentCompletionMode = False
+        completionTrNumber = ""
+        completionVid = ""
+        completionSlotNumber = ""
+        completionStaffId = ""
+        completionSucceeded = False
         SetEditModeControls(False)
     End Sub
 
@@ -362,6 +406,24 @@ Public Class Transaction
                                               ByVal formatOnValid As Boolean)
         Dim activeServiceCount As Integer = DataGridView2.Rows.Cast(Of DataGridViewRow)().Count(Function(r) Not r.IsNewRow)
         Dim tpriceVal As Decimal = currenttotal
+
+        If Not isPaymentCompletionMode Then
+            ' Payment box stays disabled during initial entry and Change Service until the service finishes
+            amountReceived = If(isEditServiceMode, initialEditPaymentAmount, 0D)
+            changeAmount = If(isEditServiceMode AndAlso amountReceived >= tpriceVal AndAlso tpriceVal > 0D,
+                              amountReceived - tpriceVal,
+                              0D)
+            pymnt = amountReceived.ToString("N2")
+            Label15.Text = changeAmount.ToString("N2")
+            TextBox4.Enabled = False
+            TextBox4.ReadOnly = True
+            Button3.Enabled = (activeServiceCount > 0 AndAlso tpriceVal > 0D)
+            Return
+        End If
+
+        TextBox4.Enabled = True
+        TextBox4.ReadOnly = False
+
         Dim cleanText As String = SanitizePaymentInput(TextBox4.Text)
         Dim payment As Decimal = 0D
         Dim hasNumericPayment As Boolean = Decimal.TryParse(cleanText, NumberStyles.Any, CultureInfo.InvariantCulture, payment)
@@ -404,6 +466,249 @@ Public Class Transaction
             End If
         End If
     End Sub
+
+    Public Function OpenPaymentCompletionForTransaction(ByVal trNumber As String,
+                                                      ByVal slotNumber As String,
+                                                      ByVal staffId As String,
+                                                      Optional ByVal ownerForm As Form = Nothing) As Boolean
+        Dim cleanTr As String = If(trNumber, "").Trim()
+        If String.IsNullOrWhiteSpace(cleanTr) Then Return False
+
+        If String.IsNullOrEmpty(originalButton3Text) AndAlso Button3 IsNot Nothing Then
+            originalButton3Text = Button3.Text
+        End If
+
+        If ownerForm IsNot Nothing AndAlso Not ownerForm.IsDisposed Then
+            Me.Owner = ownerForm
+        End If
+
+        Connect()
+        EnsureConnectionOpen()
+        EnsureStagedQueueTableExists()
+        EnsureSelectPlateButton()
+
+        isEditServiceMode = False
+        isPaymentCompletionMode = True
+        completionSucceeded = False
+        completionTrNumber = cleanTr
+        completionSlotNumber = If(slotNumber, "").Trim()
+        completionStaffId = If(staffId, "").Trim()
+
+        Dim vid As String = ""
+        Dim cid As String = ""
+        Dim servicesList As New List(Of Tuple(Of String, String, Decimal))()
+        Dim isStaged As Boolean = False
+
+        Dim spSql As String = "
+            SELECT TOP 1
+                ISNULL(CAST(VID AS VARCHAR(50)), '') AS VID,
+                ISNULL(CAST(Staffid AS VARCHAR(50)), '') AS StaffId,
+                ISNULL(SlotNumber, '') AS SlotNumber
+            FROM Service_progress
+            WHERE TRNumber = @TRNumber
+              AND Status IN ('On Progress', 'On going', 'Waiting');"
+
+        Using cmdSp As New SqlCommand(spSql, sqlconn)
+            cmdSp.Parameters.AddWithValue("@TRNumber", cleanTr)
+            Using rdr As SqlDataReader = cmdSp.ExecuteReader()
+                If rdr.Read() Then
+                    vid = rdr("VID").ToString().Trim()
+                    If String.IsNullOrWhiteSpace(completionStaffId) Then
+                        completionStaffId = rdr("StaffId").ToString().Trim()
+                    End If
+                    If String.IsNullOrWhiteSpace(completionSlotNumber) Then
+                        completionSlotNumber = rdr("SlotNumber").ToString().Trim()
+                    End If
+                End If
+            End Using
+        End Using
+
+        completionVid = vid
+
+        Dim stageSql As String = "
+            SELECT TOP 1
+                ISNULL(CAST(VID AS VARCHAR(50)), '') AS VID,
+                ISNULL(CAST(CID AS VARCHAR(50)), '') AS CID,
+                ISNULL(ServicesJson, '') AS ServicesJson
+            FROM Staged_Queue_Transactions
+            WHERE TRNumber = @TRNumber;"
+
+        Using cmdStage As New SqlCommand(stageSql, sqlconn)
+            cmdStage.Parameters.AddWithValue("@TRNumber", cleanTr)
+            Using rdr As SqlDataReader = cmdStage.ExecuteReader()
+                If rdr.Read() Then
+                    isStaged = True
+                    If String.IsNullOrWhiteSpace(completionVid) Then
+                        completionVid = rdr("VID").ToString().Trim()
+                    End If
+                    cid = rdr("CID").ToString().Trim()
+                    Dim rawServices As String = rdr("ServicesJson").ToString()
+                    For Each pair In rawServices.Split(";"c)
+                        If String.IsNullOrWhiteSpace(pair) Then Continue For
+                        Dim parts = pair.Split("|"c)
+                        If parts.Length >= 2 Then
+                            Dim svcCode As String = parts(0).Trim()
+                            Dim svcPrice As Decimal
+                            If Decimal.TryParse(parts(1), NumberStyles.Any, CultureInfo.InvariantCulture, svcPrice) AndAlso
+                               Not String.IsNullOrWhiteSpace(svcCode) Then
+                                servicesList.Add(Tuple.Create(svcCode, svcCode, svcPrice))
+                            End If
+                        End If
+                    Next
+                End If
+            End Using
+        End Using
+
+        If Not isStaged Then
+            Dim trSql As String = "
+                SELECT TOP 1
+                    ISNULL(CAST(CID AS VARCHAR(50)), '') AS CID
+                FROM Transaction_tbl
+                WHERE TransactionNumber = @TRNumber;"
+
+            Using cmdTr As New SqlCommand(trSql, sqlconn)
+                cmdTr.Parameters.AddWithValue("@TRNumber", cleanTr)
+                Dim objCid = cmdTr.ExecuteScalar()
+                If objCid IsNot Nothing AndAlso Not IsDBNull(objCid) Then
+                    cid = objCid.ToString().Trim()
+                End If
+            End Using
+
+            Dim recSql As String = "
+                SELECT TR.SVC, ISNULL(TR.Price, 0) AS Price
+                FROM Transaction_receipt AS TR
+                WHERE TR.TransactionNumber = @TRNumber;"
+
+            Using cmdRec As New SqlCommand(recSql, sqlconn)
+                cmdRec.Parameters.AddWithValue("@TRNumber", cleanTr)
+                Using rdr As SqlDataReader = cmdRec.ExecuteReader()
+                    While rdr.Read()
+                        Dim svcCode As String = rdr("SVC").ToString().Trim()
+                        Dim svcPrice As Decimal = Convert.ToDecimal(rdr("Price"))
+                        servicesList.Add(Tuple.Create(svcCode, svcCode, svcPrice))
+                    End While
+                End Using
+            End Using
+        End If
+
+        Dim resolvedServices As New List(Of Tuple(Of String, String, Decimal))()
+        For Each item In servicesList
+            Dim svcName As String = ResolveServiceDisplayName(item.Item1)
+            resolvedServices.Add(Tuple.Create(item.Item1, svcName, item.Item3))
+        Next
+
+        Dim customerName As String = ""
+        If Not String.IsNullOrWhiteSpace(cid) Then
+            Dim custSql As String = "
+                SELECT TOP 1
+                    LTRIM(RTRIM(CONCAT(ISNULL(Fname, ''), ' ', ISNULL(Mname, ''), ' ', ISNULL(Lname, ''), ' ', ISNULL(Extension, '')))) AS FullName
+                FROM Customer_tbl
+                WHERE CID = @CID;"
+            Using cmdCust As New SqlCommand(custSql, sqlconn)
+                cmdCust.Parameters.AddWithValue("@CID", cid)
+                Dim obj = cmdCust.ExecuteScalar()
+                If obj IsNot Nothing AndAlso Not IsDBNull(obj) Then
+                    customerName = obj.ToString().Trim()
+                End If
+            End Using
+        End If
+
+        suppressVehicleSelectionReset = True
+        suppressPaymentTextEvents = True
+        Try
+            TextBox1.Text = cleanTr
+            TextBox2.Text = cid
+            TextBox3.Text = customerName
+
+            DataGridView1.Rows.Clear()
+            If Not String.IsNullOrWhiteSpace(completionVid) Then
+                Dim vehSql As String = "
+                    SELECT TOP 1 rec, plateNumber, v_type, v_size, v_color, v_model
+                    FROM vehicle_reg
+                    WHERE rec = @VID;"
+                Using cmdVeh As New SqlCommand(vehSql, sqlconn)
+                    cmdVeh.Parameters.AddWithValue("@VID", completionVid)
+                    Using rdr As SqlDataReader = cmdVeh.ExecuteReader()
+                        If rdr.Read() Then
+                            DataGridView1.Rows.Add(
+                                rdr("rec"),
+                                rdr("plateNumber"),
+                                rdr("v_type"),
+                                rdr("v_size"),
+                                rdr("v_color").ToString() & " " & rdr("v_model").ToString()
+                            )
+                        End If
+                    End Using
+                End Using
+
+                If DataGridView1.Rows.Count > 0 Then
+                    DataGridView1.ClearSelection()
+                    DataGridView1.Rows(0).Selected = True
+                    If DataGridView1.Rows(0).Cells.Count > 1 Then
+                        DataGridView1.CurrentCell = DataGridView1.Rows(0).Cells(1)
+                    End If
+                End If
+            End If
+
+            DataGridView2.Rows.Clear()
+            For Each svc In resolvedServices
+                DataGridView2.Rows.Add(svc.Item1, svc.Item2, svc.Item3.ToString("N2"), "Remove")
+            Next
+            EnsureRemoveButtonTextOnGrid2()
+
+            ComboBox1.Items.Clear()
+            If Not String.IsNullOrWhiteSpace(completionSlotNumber) Then
+                ComboBox1.Items.Add(completionSlotNumber)
+                ComboBox1.SelectedItem = completionSlotNumber
+            End If
+
+            DataGridView3.Rows.Clear()
+            If Not String.IsNullOrWhiteSpace(completionStaffId) AndAlso
+               Not String.Equals(completionStaffId, QueueUnassignedStaffId, StringComparison.OrdinalIgnoreCase) Then
+                Dim stfSql As String = "
+                    SELECT TOP 1 Staffid, Fname, Lname, Extension
+                    FROM Staff_Tbl
+                    WHERE Staffid = @StaffId;"
+                Using cmdStf As New SqlCommand(stfSql, sqlconn)
+                    cmdStf.Parameters.AddWithValue("@StaffId", completionStaffId)
+                    Using rdr As SqlDataReader = cmdStf.ExecuteReader()
+                        If rdr.Read() Then
+                            Dim fullName As String = String.Join(" ", {
+                                rdr("Fname").ToString().Trim(),
+                                rdr("Lname").ToString().Trim(),
+                                rdr("Extension").ToString().Trim()
+                            }.Where(Function(p) Not String.IsNullOrWhiteSpace(p)))
+                            DataGridView3.Rows.Add(rdr("Staffid"), fullName, "IN")
+                            DataGridView3.ClearSelection()
+                            DataGridView3.Rows(0).Selected = True
+                        End If
+                    End Using
+                End Using
+            End If
+
+            updatetotals()
+            SetEditModeControls(False)
+            TextBox4.Clear()
+            amountReceived = 0D
+            changeAmount = 0D
+            Label15.Text = "0.00"
+            Button3.Enabled = False
+        Finally
+            suppressPaymentTextEvents = False
+            suppressVehicleSelectionReset = False
+        End Try
+
+        CenterWithinPanel1()
+        ShowBlurBackdrop()
+
+        Try
+            Me.ShowDialog(If(ownerForm IsNot Nothing AndAlso Not ownerForm.IsDisposed, ownerForm, Me.Owner))
+        Finally
+            CloseBlurBackdrop()
+        End Try
+
+        Return completionSucceeded
+    End Function
 
     Public Sub OpenEditServiceForTransaction(ByVal trNumber As String, Optional ByVal ownerForm As Form = Nothing)
         Dim cleanTr As String = If(trNumber, "").Trim()
@@ -550,6 +855,13 @@ Public Class Transaction
             End Using
         End If
 
+        editingTrNumber = cleanTr
+        editingVid = vid
+        editingSlotNumber = slotNum
+        editingStaffId = staffId
+        editingStatus = statusVal
+        initialEditPaymentAmount = paidAmt
+
         suppressVehicleSelectionReset = True
         suppressPaymentTextEvents = True
         Try
@@ -624,20 +936,14 @@ Public Class Transaction
             updatetotals()
             amountReceived = paidAmt
             TextBox4.Text = paidAmt.ToString("N2")
+            SetEditModeControls(True)
             EvaluatePaymentAndButtonState(showInsufficientPrompt:=False, formatOnValid:=False)
         Finally
             suppressPaymentTextEvents = False
             suppressVehicleSelectionReset = False
         End Try
 
-        editingTrNumber = cleanTr
-        editingVid = vid
-        editingSlotNumber = slotNum
-        editingStaffId = staffId
-        editingStatus = statusVal
         initialEditServicesSignature = SerializeSelectedServices()
-        initialEditPaymentAmount = paidAmt
-        SetEditModeControls(True)
 
         CenterWithinPanel1()
         ShowBlurBackdrop()
@@ -712,13 +1018,14 @@ Public Class Transaction
         Connect()
         EnsureStagedQueueTableExists()
         EnsureSelectPlateButton()
-        If Not isEditServiceMode Then
+        If Not isEditServiceMode AndAlso Not isPaymentCompletionMode Then
             SetEditModeControls(False)
             readvehicle()
             CreatetransactionNo()
             readavailablestaff()
             readslotavailable()
-            Button3.Enabled = False
+            TextBox4.Clear()
+            EvaluatePaymentAndButtonState(showInsufficientPrompt:=False, formatOnValid:=False)
         End If
         CenterWithinPanel1()
         ShowBlurBackdrop()
@@ -745,6 +1052,14 @@ Public Class Transaction
     Private Sub Transaction_FormClosing(sender As Object, e As FormClosingEventArgs) Handles Me.FormClosing
         If isEditServiceMode Then
             ExitEditServiceMode()
+        End If
+        If isPaymentCompletionMode Then
+            isPaymentCompletionMode = False
+            completionTrNumber = ""
+            completionVid = ""
+            completionSlotNumber = ""
+            completionStaffId = ""
+            SetEditModeControls(False)
         End If
         CloseBlurBackdrop()
     End Sub
@@ -794,7 +1109,7 @@ Public Class Transaction
     End Function
 
     Sub readslotavailable()
-        If isEditServiceMode Then Return
+        If isEditServiceMode OrElse isPaymentCompletionMode Then Return
         EnsureConnectionOpen()
 
         Dim previousSelection As String = ComboBox1.Text.Trim()
@@ -824,7 +1139,7 @@ Public Class Transaction
     End Sub
 
     Sub readavailablestaff()
-        If isEditServiceMode Then Return
+        If isEditServiceMode OrElse isPaymentCompletionMode Then Return
         EnsureConnectionOpen()
         DataGridView3.Rows.Clear()
 
@@ -863,7 +1178,7 @@ Public Class Transaction
     End Sub
 
     Sub CreatetransactionNo()
-        If isEditServiceMode Then Return
+        If isEditServiceMode OrElse isPaymentCompletionMode Then Return
         EnsureConnectionOpen()
         Dim dt As New DataTable
         Using cmdAuto As New SqlCommand("USP_CWMS_AutoNo", sqlconn)
@@ -879,7 +1194,7 @@ Public Class Transaction
     End Sub
 
     Sub readvehicle()
-        If isEditServiceMode Then Return
+        If isEditServiceMode OrElse isPaymentCompletionMode Then Return
         EnsureConnectionOpen()
         suppressVehicleSelectionReset = True
         Try
@@ -958,7 +1273,7 @@ Public Class Transaction
     End Function
 
     Public Sub ApplySelectedPlateRecord(ByVal vid As String, ByVal cid As String, ByVal customerName As String)
-        If isEditServiceMode Then Return
+        If isEditServiceMode OrElse isPaymentCompletionMode Then Return
         If String.IsNullOrWhiteSpace(cid) Then Return
 
         suppressVehicleSelectionReset = True
@@ -997,6 +1312,13 @@ Public Class Transaction
     End Sub
 
     Private Function CanChangeCustomerOrPlate(ByVal targetActionLabel As String) As Boolean
+        If isPaymentCompletionMode Then
+            MsgBox($"You cannot change the {targetActionLabel} while completing payment.",
+                   MsgBoxStyle.Exclamation,
+                   "Complete Payment Mode")
+            Return False
+        End If
+
         If isEditServiceMode Then
             MsgBox($"You cannot change the {targetActionLabel} while editing an existing service list.",
                    MsgBoxStyle.Exclamation,
@@ -1156,6 +1478,7 @@ Public Class Transaction
         amountReceived = 0D
         changeAmount = 0D
         pymnt = ""
+        SetEditModeControls(False)
         Button3.Enabled = False
     End Sub
 
@@ -1168,6 +1491,7 @@ Public Class Transaction
     End Sub
 
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
+        If isPaymentCompletionMode Then Return
         If Not EnsureVehicleSelectedForServices() Then
             MsgBox("Please select a vehicle first.", MsgBoxStyle.Exclamation, "No Vehicle Selected")
             Return
@@ -1179,6 +1503,7 @@ Public Class Transaction
     End Sub
 
     Private Sub DataGridView2_CellContentClick(sender As Object, e As DataGridViewCellEventArgs) Handles DataGridView2.CellContentClick
+        If isPaymentCompletionMode Then Return
         If e.ColumnIndex = 3 AndAlso e.RowIndex >= 0 Then
             Dim activeServiceCount As Integer = DataGridView2.Rows.Cast(Of DataGridViewRow)().Count(Function(r) Not r.IsNewRow)
             If activeServiceCount <= 1 Then
@@ -1224,7 +1549,7 @@ Public Class Transaction
     End Sub
 
     Private Sub DataGridView1_SelectionChanged(sender As Object, e As EventArgs) Handles DataGridView1.SelectionChanged
-        If suppressVehicleSelectionReset OrElse isEditServiceMode Then Return
+        If suppressVehicleSelectionReset OrElse isEditServiceMode OrElse isPaymentCompletionMode Then Return
         DataGridView2.Rows.Clear()
         Label10.Text = "0"
         Label12.Text = "0.00"
@@ -1244,12 +1569,21 @@ Public Class Transaction
         If isEditServiceMode Then
             ExitEditServiceMode()
         End If
+        If isPaymentCompletionMode Then
+            completionSucceeded = False
+            ExitPaymentCompletionMode()
+        End If
         CloseBlurBackdrop()
         ResetTransactionInputs()
         Me.Close()
     End Sub
 
     Private Sub TextBox4_KeyPress(sender As Object, e As KeyPressEventArgs) Handles TextBox4.KeyPress
+        If Not isPaymentCompletionMode Then
+            e.Handled = True
+            Return
+        End If
+
         If Char.IsControl(e.KeyChar) Then Return
 
         If Char.IsDigit(e.KeyChar) Then Return
@@ -1263,6 +1597,7 @@ Public Class Transaction
 
     Private Sub TextBox4_TextChanged(sender As Object, e As EventArgs) Handles TextBox4.TextChanged
         If suppressPaymentTextEvents Then Return
+        If Not isPaymentCompletionMode Then Return
 
         Dim oldText As String = TextBox4.Text
         Dim oldSelStart As Integer = Math.Max(0, Math.Min(TextBox4.SelectionStart, oldText.Length))
@@ -1293,6 +1628,7 @@ Public Class Transaction
     End Sub
 
     Private Sub TextBox4_Validated(sender As Object, e As EventArgs) Handles TextBox4.Validated
+        If Not isPaymentCompletionMode Then Return
         EvaluatePaymentAndButtonState(showInsufficientPrompt:=True, formatOnValid:=True)
     End Sub
 
@@ -1326,11 +1662,11 @@ Public Class Transaction
         Return String.Join(";", svcLines)
     End Function
 
-    Private Sub SaveUpdatedTransactionInPlace()
+    Private Sub CompletePostServicePayment()
         Dim totalServiceCount As Integer = DataGridView2.Rows.Cast(Of DataGridViewRow)().Count(Function(r) Not r.IsNewRow)
         If totalServiceCount <= 0 OrElse currenttotal <= 0D Then
             Button3.Enabled = False
-            MsgBox("At least 1 service is required before updating.", MsgBoxStyle.Exclamation, "No Service Selected")
+            MsgBox("No valid service total found for this transaction.", MsgBoxStyle.Exclamation, "Invalid Total")
             Return
         End If
 
@@ -1340,11 +1676,75 @@ Public Class Transaction
             parsedPay = 0D
         End If
 
-        Dim serializedServices As String = SerializeSelectedServices()
-        Dim noServiceChanges As Boolean = String.Equals(serializedServices, initialEditServicesSignature, StringComparison.Ordinal)
-        Dim noPaymentChanges As Boolean = (parsedPay = initialEditPaymentAmount)
+        If parsedPay < currenttotal Then
+            Button3.Enabled = False
+            MsgBox(parsedPay.ToString("N2") & " is not enough to pay the total amount of " & currenttotal.ToString("N2"),
+                   MsgBoxStyle.Exclamation,
+                   "Insufficient Payment")
+            TextBox4.Focus()
+            Return
+        End If
 
-        If noServiceChanges AndAlso noPaymentChanges Then
+        amountReceived = parsedPay
+        changeAmount = Math.Max(0D, parsedPay - currenttotal)
+        pymnt = amountReceived.ToString("N2")
+        Label15.Text = changeAmount.ToString("N2")
+        computecommision()
+
+        EnsureConnectionOpen()
+        EnsureStagedQueueTableExists()
+
+        Dim targetTr As String = completionTrNumber.Trim()
+        Dim serializedServices As String = SerializeSelectedServices()
+
+        Dim upsertStageSql As String = "
+            IF EXISTS (SELECT 1 FROM Staged_Queue_Transactions WHERE TRNumber = @TRNumber)
+                UPDATE Staged_Queue_Transactions
+                SET TotalService = @TotalService,
+                    TotalAmount = @TotalAmount,
+                    AmountReceived = @AmountReceived,
+                    ChangeAmount = @ChangeAmount,
+                    NetAmount = @NetAmount,
+                    UserStamp = @UserStamp,
+                    ServicesJson = CASE WHEN @ServicesJson <> '' THEN @ServicesJson ELSE ServicesJson END
+                WHERE TRNumber = @TRNumber;
+            ELSE
+                INSERT INTO Staged_Queue_Transactions
+                    (TRNumber, VID, CID, TotalService, TotalAmount, AmountReceived, ChangeAmount, NetAmount, UserStamp, ServicesJson)
+                VALUES
+                    (@TRNumber, @VID, @CID, @TotalService, @TotalAmount, @AmountReceived, @ChangeAmount, @NetAmount, @UserStamp, @ServicesJson);"
+
+        Using cmdUpdStage As New SqlCommand(upsertStageSql, sqlconn)
+            cmdUpdStage.Parameters.AddWithValue("@TRNumber", targetTr)
+            cmdUpdStage.Parameters.AddWithValue("@VID", completionVid)
+            cmdUpdStage.Parameters.AddWithValue("@CID", TextBox2.Text.Trim())
+            cmdUpdStage.Parameters.AddWithValue("@TotalService", totalServiceCount)
+            cmdUpdStage.Parameters.AddWithValue("@TotalAmount", currenttotal)
+            cmdUpdStage.Parameters.AddWithValue("@AmountReceived", amountReceived)
+            cmdUpdStage.Parameters.AddWithValue("@ChangeAmount", changeAmount)
+            cmdUpdStage.Parameters.AddWithValue("@NetAmount", netincome)
+            cmdUpdStage.Parameters.AddWithValue("@UserStamp", If(Fname, ""))
+            cmdUpdStage.Parameters.AddWithValue("@ServicesJson", serializedServices)
+            cmdUpdStage.ExecuteNonQuery()
+        End Using
+
+        completionSucceeded = True
+        isPaymentCompletionMode = False
+        SetEditModeControls(False)
+        CloseBlurBackdrop()
+        Me.Close()
+    End Sub
+
+    Private Sub SaveUpdatedTransactionInPlace()
+        Dim totalServiceCount As Integer = DataGridView2.Rows.Cast(Of DataGridViewRow)().Count(Function(r) Not r.IsNewRow)
+        If totalServiceCount <= 0 OrElse currenttotal <= 0D Then
+            Button3.Enabled = False
+            MsgBox("At least 1 service is required before updating.", MsgBoxStyle.Exclamation, "No Service Selected")
+            Return
+        End If
+
+        Dim serializedServices As String = SerializeSelectedServices()
+        If String.Equals(serializedServices, initialEditServicesSignature, StringComparison.Ordinal) Then
             MsgBox("No changes made", MsgBoxStyle.Information, "No Changes")
             ExitEditServiceMode()
             ResetTransactionInputs()
@@ -1353,16 +1753,10 @@ Public Class Transaction
             Return
         End If
 
-        If parsedPay < currenttotal Then
-            Button3.Enabled = False
-            MsgBox(parsedPay.ToString("N2") & " is not enough to pay the updated total amount of " & currenttotal.ToString("N2"),
-                   MsgBoxStyle.Exclamation,
-                   "Insufficient Payment")
-            Return
-        End If
-
-        amountReceived = parsedPay
-        changeAmount = Math.Max(0D, parsedPay - currenttotal)
+        ' Preserve existing payment state (0.00 when deferred until service completion)
+        amountReceived = initialEditPaymentAmount
+        changeAmount = Math.Max(0D, amountReceived - currenttotal)
+        Label15.Text = changeAmount.ToString("N2")
         computecommision()
 
         Dim targetTr As String = editingTrNumber.Trim()
@@ -1475,6 +1869,15 @@ Public Class Transaction
     End Sub
 
     Private Sub Button3_Click(sender As Object, e As EventArgs) Handles Button3.Click
+        If isPaymentCompletionMode Then
+            Try
+                CompletePostServicePayment()
+            Catch ex As Exception
+                MessageBox.Show("Error completing payment: " & ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+            End Try
+            Return
+        End If
+
         If isEditServiceMode Then
             Try
                 SaveUpdatedTransactionInPlace()
@@ -1520,20 +1923,12 @@ Public Class Transaction
             Return
         End If
 
-        Dim cleanPayText As String = SanitizePaymentInput(TextBox4.Text)
-        Dim parsedPay As Decimal = 0D
-        If Decimal.TryParse(cleanPayText, NumberStyles.Any, CultureInfo.InvariantCulture, parsedPay) Then
-            amountReceived = parsedPay
-            changeAmount = Math.Max(0D, parsedPay - currenttotal)
-        End If
-
-        If amountReceived < currenttotal Then
-            Button3.Enabled = False
-            MsgBox(amountReceived.ToString("N2") & " is not enough to pay the total amount of " & currenttotal.ToString("N2"),
-                   MsgBoxStyle.Exclamation,
-                   "Insufficient Payment")
-            Return
-        End If
+        ' Payment is deferred until service finishes; keep payment fields zeroed during initial service entry
+        amountReceived = 0D
+        changeAmount = 0D
+        pymnt = "0.00"
+        Label15.Text = "0.00"
+        TextBox4.Clear()
 
         Dim i As Integer = DataGridView1.CurrentRow.Index
         Dim vid As String = DataGridView1.Item(0, i).Value.ToString()
@@ -1546,7 +1941,7 @@ Public Class Transaction
         Dim placedInWaitingSlot As Boolean = False
         Dim placedInQueue As Boolean = False
 
-        ' Always stage transaction first; commit to SQL and show receipt only when service completes
+        ' Always stage transaction first; collect payment, commit to SQL, and show receipt when service completes
         Dim primaryStaffId As String = If(DataGridView3.SelectedRows.Count > 0,
                                           DataGridView3.SelectedRows(0).Cells(0).Value.ToString().Trim(),
                                           QueueUnassignedStaffId)
