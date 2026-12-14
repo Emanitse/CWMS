@@ -127,8 +127,9 @@ Public Class Dashboard
         ' - Generate Commission Report (Button5) -> placed directly above Log out (Button6)
         ApplyButtonSlot(Button3, "Button7")
         ApplyButtonSlot(Button4, "Button3")
+        ApplyButtonSlot(Button5, "Button4")
+        ApplyButtonSlot(Button9, "Button2")
         ApplyButtonSlot(Button6, "Button2")
-        ApplyButtonSlot(Button9, "Button4")
 
         If Button5 IsNot Nothing AndAlso Not Button5.IsDisposed AndAlso
            Button6 IsNot Nothing AndAlso Not Button6.IsDisposed Then
@@ -143,7 +144,7 @@ Public Class Dashboard
             Dim targetTop As Integer = Button6.Top - targetHeight - gap
 
             Button5.Left = Button6.Left
-            Button5.Top = targetTop
+
             Button5.Width = Button6.Width
             Button5.Height = targetHeight
             Button5.Visible = True

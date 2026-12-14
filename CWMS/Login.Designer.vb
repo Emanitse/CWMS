@@ -54,6 +54,7 @@ Partial Class Login
         '
         Me.txtpassword.Location = New System.Drawing.Point(448, 348)
         Me.txtpassword.Name = "txtpassword"
+        Me.txtpassword.PasswordChar = Global.Microsoft.VisualBasic.ChrW(42)
         Me.txtpassword.Size = New System.Drawing.Size(227, 20)
         Me.txtpassword.TabIndex = 1
         '

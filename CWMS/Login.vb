@@ -27,8 +27,8 @@ Public Class Login
             .Button2.Visible = Not isCashier
             .Button2.Enabled = Not isCashier
 
-            .Button5.Visible = Not isCashier
-            .Button5.Enabled = Not isCashier
+            .Button5.Visible = True
+            .Button5.Enabled = True
 
             .Button7.Visible = Not isCashier
             .Button7.Enabled = Not isCashier
