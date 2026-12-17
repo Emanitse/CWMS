@@ -170,12 +170,6 @@
     <Compile Include="FingerprintScan.vb">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="GenerateQR.Designer.vb">
-      <DependentUpon>GenerateQR.vb</DependentUpon>
-    </Compile>
-    <Compile Include="GenerateQR.vb">
-      <SubType>Form</SubType>
-    </Compile>
     <Compile Include="Packages_Add.Designer.vb">
       <DependentUpon>Packages_Add.vb</DependentUpon>
     </Compile>
@@ -188,22 +182,10 @@
     <Compile Include="Packages_services.vb">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Payment.Designer.vb">
-      <DependentUpon>Payment.vb</DependentUpon>
-    </Compile>
-    <Compile Include="Payment.vb">
-      <SubType>Form</SubType>
-    </Compile>
     <Compile Include="GenComReport.Designer.vb">
       <DependentUpon>GenComReport.vb</DependentUpon>
     </Compile>
     <Compile Include="GenComReport.vb">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="GenEmReport.Designer.vb">
-      <DependentUpon>GenEmReport.vb</DependentUpon>
-    </Compile>
-    <Compile Include="GenEmReport.vb">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="GenTransaction.Designer.vb">
@@ -362,9 +344,6 @@
     <EmbeddedResource Include="FingerprintScan.resx">
       <DependentUpon>FingerprintScan.vb</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="GenerateQR.resx">
-      <DependentUpon>GenerateQR.vb</DependentUpon>
-    </EmbeddedResource>
     <EmbeddedResource Include="IDprint.rdlc" />
     <EmbeddedResource Include="Packages_Add.resx">
       <DependentUpon>Packages_Add.vb</DependentUpon>
@@ -373,14 +352,8 @@
       <DependentUpon>Packages_services.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="PaylsipReport.rdlc" />
-    <EmbeddedResource Include="Payment.resx">
-      <DependentUpon>Payment.vb</DependentUpon>
-    </EmbeddedResource>
     <EmbeddedResource Include="GenComReport.resx">
       <DependentUpon>GenComReport.vb</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="GenEmReport.resx">
-      <DependentUpon>GenEmReport.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="GenTransaction.resx">
       <DependentUpon>GenTransaction.vb</DependentUpon>
