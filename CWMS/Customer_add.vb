@@ -1051,16 +1051,88 @@ Public Class Customer_add
         cmd.ExecuteNonQuery()
     End Sub
 
-    Private Sub btnupdate_Click(sender As Object, e As EventArgs)
+    Private Sub Btnregister_Click(sender As Object, e As EventArgs)
         If Not IsValidCustomerDetails() Then
             Exit Sub
-        Else
-            updatecustomer()
-            disabletextbox()
-            enablevehiclesection()
-            Customer_Manager.readcustomer()
-            MsgBox("Customer Updated Successfull", MsgBoxStyle.Information)
         End If
+
+        Dim cid As String = TextBox1.Text.Trim()
+        Dim fname As String = TextBox2.Text.Trim()
+        Dim mname As String = TextBox3.Text.Trim()
+        Dim lname As String = TextBox4.Text.Trim()
+        Dim ext As String = If(cb_ext IsNot Nothing, cb_ext.Text.Trim(), String.Empty)
+        Dim contact As String = TextBox10.Text.Trim()
+
+        Dim existingId As Boolean = False
+        Dim exactDuplicateCid As String = String.Empty
+        Dim sameNameMatches As New List(Of String)()
+
+        Using checkCmd As New SqlCommand(
+            "SELECT CID, Fname, Mname, Lname, Extension, ContactNumber FROM Customer_tbl",
+            sqlconn)
+            Using rdr As SqlDataReader = checkCmd.ExecuteReader()
+                While rdr.Read()
+                    Dim rowCid As String = rdr("CID").ToString().Trim()
+                    Dim rowFname As String = rdr("Fname").ToString().Trim()
+                    Dim rowMname As String = rdr("Mname").ToString().Trim()
+                    Dim rowLname As String = rdr("Lname").ToString().Trim()
+                    Dim rowExt As String = rdr("Extension").ToString().Trim()
+                    Dim rowContact As String = rdr("ContactNumber").ToString().Trim()
+
+                    If String.Equals(rowCid, cid, StringComparison.OrdinalIgnoreCase) Then
+                        existingId = True
+                        Exit While
+                    End If
+
+                    Dim sameFullName As Boolean =
+                        String.Equals(rowFname, fname, StringComparison.OrdinalIgnoreCase) AndAlso
+                        String.Equals(rowMname, mname, StringComparison.OrdinalIgnoreCase) AndAlso
+                        String.Equals(rowLname, lname, StringComparison.OrdinalIgnoreCase) AndAlso
+                        String.Equals(rowExt, ext, StringComparison.OrdinalIgnoreCase)
+
+                    If sameFullName Then
+                        If String.Equals(rowContact, contact, StringComparison.OrdinalIgnoreCase) Then
+                            exactDuplicateCid = rowCid
+                            Exit While
+                        End If
+                        sameNameMatches.Add($"{rowCid} ({rowContact})")
+                    End If
+                End While
+            End Using
+        End Using
+
+        If existingId Then
+            MsgBox("CID already exist", MsgBoxStyle.Critical)
+            Exit Sub
+        End If
+
+        If Not String.IsNullOrEmpty(exactDuplicateCid) Then
+            MsgBox($"A customer with the same name and contact number already exists (CID: {exactDuplicateCid}).",
+                   MsgBoxStyle.Critical, "Duplicate Customer")
+            Exit Sub
+        End If
+
+        If sameNameMatches.Count > 0 Then
+            Dim fullName As String = String.Join(" ", {fname, mname, lname, ext}.Where(Function(s) Not String.IsNullOrWhiteSpace(s)))
+            Dim matchList As String = String.Join(Environment.NewLine & " - ", sameNameMatches)
+            Dim promptMsg As String =
+                $"A customer named '{fullName}' already exists:" & Environment.NewLine &
+                $" - {matchList}" & Environment.NewLine & Environment.NewLine &
+                "Are you sure you want to register this as a new customer?"
+
+            If MsgBox(promptMsg, MsgBoxStyle.YesNo + MsgBoxStyle.Question + MsgBoxStyle.DefaultButton2,
+                      "Identical Name Warning") <> MsgBoxResult.Yes Then
+                Exit Sub
+            End If
+        End If
+
+        savecustomer()
+        Customer_Manager.readcustomer()
+        saveindirectory()
+        CreateNewAutoNumber()
+        disabletextbox()
+        enablevehiclesection()
+        MsgBox("Customer Registered Successfull", MsgBoxStyle.Information)
     End Sub
 
     Sub updatecustomer()
@@ -1155,41 +1227,71 @@ Public Class Customer_add
         TextBox9.Clear()
     End Sub
 
-    Private Sub Btnregister_Click(sender As Object, e As EventArgs)
-        Dim existingid As Boolean = False
-        Dim existingname As Boolean = False
-        str = "Select * from Customer_tbl"
-        cmd = New SqlCommand(str, sqlconn)
-        dr = cmd.ExecuteReader
-        While dr.Read
-            If dr("CID").ToString.Equals(TextBox1.Text) Then
-                existingid = True
-            ElseIf dr("Fname").ToString.Equals(TextBox2.Text) And dr("Mname").ToString.Equals(TextBox3.Text) And dr("Lname").ToString.Equals(TextBox4.Text) And
-                     dr("Extension").ToString.Equals(cb_ext.Text.Trim()) Then
-                existingname = True
-            End If
-        End While
-        dr.Close()
-        cmd.Dispose()
-
-        If existingid = True Then
-            MsgBox("CID already exist", MsgBoxStyle.Critical)
-        ElseIf existingname = True Then
-            MsgBox("Customer name already exist", MsgBoxStyle.Critical)
-        ElseIf Not IsValidCustomerDetails() Then
+    Private Sub btnupdate_Click(sender As Object, e As EventArgs)
+        If Not IsValidCustomerDetails() Then
             Exit Sub
-        Else
-            savecustomer()
-            Customer_Manager.readcustomer()
-            saveindirectory()
-            CreateNewAutoNumber()
-            'AutoNumber()
-            ' generateqrcode()
-            'cleartextbox()
-            disabletextbox()
-            enablevehiclesection()
-            MsgBox("Customer Registered Successfull", MsgBoxStyle.Information)
         End If
+
+        Dim fname As String = TextBox2.Text.Trim()
+        Dim mname As String = TextBox3.Text.Trim()
+        Dim lname As String = TextBox4.Text.Trim()
+        Dim ext As String = If(cb_ext IsNot Nothing, cb_ext.Text.Trim(), String.Empty)
+        Dim contact As String = TextBox10.Text.Trim()
+        Dim cid As String = TextBox1.Text.Trim()
+
+        Dim exactMatchCid As String = String.Empty
+        Dim sameNameMatches As New List(Of String)()
+
+        Using checkCmd As New SqlCommand(
+            "SELECT CID, ContactNumber FROM Customer_tbl " &
+            "WHERE CID <> @CID AND Fname = @Fname AND Mname = @Mname AND Lname = @Lname AND Extension = @Extension",
+            sqlconn)
+            checkCmd.Parameters.AddWithValue("@CID", cid)
+            checkCmd.Parameters.AddWithValue("@Fname", fname)
+            checkCmd.Parameters.AddWithValue("@Mname", mname)
+            checkCmd.Parameters.AddWithValue("@Lname", lname)
+            checkCmd.Parameters.AddWithValue("@Extension", ext)
+
+            Using rdr As SqlDataReader = checkCmd.ExecuteReader()
+                While rdr.Read()
+                    Dim otherCid As String = rdr("CID").ToString()
+                    Dim otherContact As String = rdr("ContactNumber").ToString()
+
+                    If String.Equals(otherContact, contact, StringComparison.OrdinalIgnoreCase) Then
+                        exactMatchCid = otherCid
+                        Exit While
+                    End If
+
+                    sameNameMatches.Add($"{otherCid} ({otherContact})")
+                End While
+            End Using
+        End Using
+
+        If Not String.IsNullOrEmpty(exactMatchCid) Then
+            MsgBox($"Another customer with the same name and contact number already exists (CID: {exactMatchCid}).",
+                   MsgBoxStyle.Critical, "Duplicate Customer")
+            Exit Sub
+        End If
+
+        If sameNameMatches.Count > 0 Then
+            Dim fullName As String = String.Join(" ", {fname, mname, lname, ext}.Where(Function(s) Not String.IsNullOrWhiteSpace(s)))
+            Dim matchList As String = String.Join(Environment.NewLine & " - ", sameNameMatches)
+            Dim promptMsg As String =
+                $"A customer named '{fullName}' already exists:" & Environment.NewLine &
+                $" - {matchList}" & Environment.NewLine & Environment.NewLine &
+                "Continue updating this record with the same name?"
+
+            If MsgBox(promptMsg, MsgBoxStyle.YesNo + MsgBoxStyle.Question + MsgBoxStyle.DefaultButton2,
+                      "Identical Name Warning") <> MsgBoxResult.Yes Then
+                Exit Sub
+            End If
+        End If
+
+        updatecustomer()
+        disabletextbox()
+        enablevehiclesection()
+        Customer_Manager.readcustomer()
+        MsgBox("Customer Updated Successfull", MsgBoxStyle.Information)
     End Sub
 
     Sub disabletextbox()
